@@ -85,3 +85,9 @@ Before describing a release as fully tested, verify on an actual TV: remote focu
 ## Upstream maintenance
 
 Keep `origin` on this fork and `upstream` on NuvioMedia/NuvioTV. Merge upstream `dev` while retaining app identity, signing, StreamGram lifecycle, credential policy, updater source, and release workflow. Preserve GPL notices and the pinned source/runtime provenance; rerun validation after upgrades.
+
+### Local verification — 20 December 2026
+
+Signed release APKs for ARM64, ARMv7, and x86_64 passed resource-integrity, credential-omission, certificate, and native-alignment checks. The release APK passed the Android 35 ARM64 emulator test for embedded server startup, restart, and private-file persistence. The TV settings and phone-setup QR were also inspected on that emulator. Thirty-four targeted Kotlin tests, four credential-policy tests, three gateway tests, and the bundled setup/admin handoff smoke passed locally.
+
+This verification used an unconfigured build and no real Telegram account. Real login, playback, seeking, and physical-TV compatibility remain manual checks.
