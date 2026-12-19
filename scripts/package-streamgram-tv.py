@@ -53,11 +53,11 @@ def verify(apk,abi,configured):
     return True
 
 def certificate_fingerprint(output):
-    # Current tools identify signers by SDK range; older tools use "Signer #1".
+    # Tools identify signers by signature version, SDK range, or "Signer #1".
     # https://android.googlesource.com/platform/build/+/master/tools/releasetools/check_target_files_signatures.py
     fingerprints = {
         value.lower() for value in re.findall(
-            r"(?mi)^\s*Signer[^\r\n]* certificate SHA-256 digest:\s*([0-9a-f]{64})\s*$", output
+            r"(?mi)^\s*(?:V\d+(?:\.\d+)?\s+)?Signer[^\r\n]* certificate SHA-256 digest:\s*([0-9a-f]{64})\s*$", output
         )
     }
     if len(fingerprints) != 1:

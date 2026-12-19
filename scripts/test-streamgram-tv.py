@@ -66,7 +66,7 @@ class BuildConfigurationTest(unittest.TestCase):
 class CertificateOutputTest(unittest.TestCase):
     def test_numbered_and_sdk_range_signer_formats(self):
         fingerprint = "ab" * 32
-        for prefix in ("Signer #1", "Signer (minSdkVersion=24, maxSdkVersion=32)"):
+        for prefix in ("Signer #1", "Signer (minSdkVersion=24, maxSdkVersion=32)", "V2 Signer:", "V3.2 Signer:"):
             output = f"Verifies\n{prefix} certificate SHA-256 digest: {fingerprint}\n"
             self.assertEqual(package_tv.certificate_fingerprint(output), fingerprint)
         ranges = "\n".join(f"Signer (minSdkVersion={sdk}, maxSdkVersion=99) certificate SHA-256 digest: {fingerprint}" for sdk in (24, 33))
