@@ -101,7 +101,11 @@ object StreamGramHost {
         } else request(input)
     }
     private suspend fun request(input: JSONObject): JSONObject = withContext(Dispatchers.IO) {
-        check(bound) { "Enable StreamGram first." }
+        val current = mutableState.value
+        check(bound && current.optString("phase") == "running" && current.optString("nonce") == secret &&
+            System.currentTimeMillis() - current.optLong("updatedAt") < 10000) {
+            "Wait for StreamGram to start, or restart it if it failed."
+        }
         val request = Request.Builder().url("http://127.0.0.1:8771/rpc").header("X-Nuvio-Host", secret)
             .post(input.toString().toRequestBody("application/json".toMediaType())).build()
         client.newCall(request).execute().use { response ->
