@@ -155,3 +155,8 @@
 # Audio Sync speech recognition uses JNI to read configuration fields by name.
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 -keep interface com.k2fsa.sherpa.onnx.** { *; }
+
+# JNI entry point and disposable embedded runtime host.
+-keep class com.nuvio.tv.streamgram.StreamGramService { *; }
+-keep class com.nuvio.tv.streamgram.StreamGramHost { *; }
+-keep class com.nuvio.tv.streamgram.StreamGramPolicy { *; }

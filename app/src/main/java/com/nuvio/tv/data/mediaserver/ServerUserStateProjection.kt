@@ -1,6 +1,6 @@
 package com.nuvio.tv.data.mediaserver
 
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.data.local.WatchProgressPreferences
 import com.nuvio.tv.data.local.WatchedItemsPreferences

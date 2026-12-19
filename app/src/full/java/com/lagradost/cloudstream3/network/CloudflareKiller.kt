@@ -1,6 +1,6 @@
 package com.lagradost.cloudstream3.network
 
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import android.webkit.CookieManager
 import androidx.annotation.AnyThread
 import com.lagradost.cloudstream3.USER_AGENT

@@ -17,7 +17,7 @@ import kotlinx.coroutines.delay
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.theme.accentBrush
 
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup

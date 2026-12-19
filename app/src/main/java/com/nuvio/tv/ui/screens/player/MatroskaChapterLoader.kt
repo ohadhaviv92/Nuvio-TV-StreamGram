@@ -1,6 +1,6 @@
 package com.nuvio.tv.ui.screens.player
 
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import com.nuvio.tv.core.network.IPv4FirstDns
 import com.nuvio.tv.core.player.MatroskaAfrProbe
 import kotlinx.coroutines.CancellationException

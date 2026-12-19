@@ -1,6 +1,6 @@
 package com.nuvio.tv.data.trailer
 
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import com.nuvio.tv.core.build.AppFeaturePolicy
 import com.nuvio.tv.core.player.TrailerVideoPolicy
 import com.nuvio.tv.core.tmdb.TmdbService

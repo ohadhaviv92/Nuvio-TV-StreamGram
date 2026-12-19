@@ -12,12 +12,13 @@ internal object AbiSelector {
         "x86"
     )
 
-    fun chooseBestApkAsset(assets: List<GitHubAssetDto>): GitHubAssetDto? {
-        val apkAssets = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
+    fun chooseBestApkAsset(assets: List<GitHubAssetDto>, supported: List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty()): GitHubAssetDto? {
+        val apkAssets = assets.filter { it.name.endsWith(".apk", ignoreCase = true) &&
+            it.name.startsWith("Nuvio-StreamGram-TV-") &&
+            it.name.endsWith("-configured.apk") == com.nuvio.tv.BuildConfig.STREAMGRAM_CONFIGURED }
         if (apkAssets.isEmpty()) return null
-        if (apkAssets.size == 1) return apkAssets.first()
 
-        val supported = Build.SUPPORTED_ABIS?.toList().orEmpty()
+
 
         // Prefer exact ABI match (in device preference order)
         for (abi in supported) {
@@ -36,6 +37,6 @@ internal object AbiSelector {
         val noAbiMention = apkAssets.firstOrNull { asset ->
             knownAbis.none { abi -> asset.name.contains(abi, ignoreCase = true) }
         }
-        return noAbiMention ?: apkAssets.first()
+        return noAbiMention
     }
 }

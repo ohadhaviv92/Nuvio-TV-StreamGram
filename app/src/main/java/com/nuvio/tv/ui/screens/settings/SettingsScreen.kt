@@ -1098,6 +1098,7 @@ private fun IntegrationSettingsContent(
     animeSkipFocusRequester: FocusRequester,
     autoFocusEnabled: Boolean
 ) {
+    val streamGramContext = androidx.compose.ui.platform.LocalContext.current
     BackHandler(enabled = selectedSection != IntegrationSettingsSection.Hub) {
         onSelectSection(IntegrationSettingsSection.Hub)
     }
@@ -1160,6 +1161,14 @@ private fun IntegrationSettingsContent(
                                     } else {
                                         Modifier
                                     }
+                                )
+                            }
+                            item(key = "integration_hub_streamgram") {
+                                SettingsActionRow(
+                                    title = "StreamGram",
+                                    subtitle = "Telegram login, phone setup, and embedded streaming",
+                                    leadingIcon = Icons.Default.Link,
+                                    onClick = { streamGramContext.startActivity(android.content.Intent(streamGramContext, com.nuvio.tv.streamgram.StreamGramActivity::class.java)) }
                                 )
                             }
                             item(key = "integration_hub_usenet") {

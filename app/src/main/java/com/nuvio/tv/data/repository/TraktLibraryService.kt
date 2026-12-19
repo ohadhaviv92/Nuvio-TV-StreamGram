@@ -1,7 +1,7 @@
 package com.nuvio.tv.data.repository
 
 import android.content.Context
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import com.nuvio.tv.R
 import com.nuvio.tv.core.tracking.LibraryMembershipLookup
 import com.nuvio.tv.core.profile.ProfileManager

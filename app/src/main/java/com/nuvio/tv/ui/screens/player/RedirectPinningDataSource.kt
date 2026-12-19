@@ -1,7 +1,7 @@
 package com.nuvio.tv.ui.screens.player
 
 import android.net.Uri
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import androidx.annotation.OptIn
 import androidx.media3.common.ByteBufferDataReader
 import androidx.media3.common.util.UnstableApi

@@ -102,6 +102,7 @@ class AddonPreferences @Inject constructor(
         store().edit { preferences ->
             val current = getCurrentList(preferences)
             val normalizedUrl = canonicalizeUrl(url)
+            if (com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(normalizedUrl)) return@edit
             if (current.any { canonicalizeUrl(it).equals(normalizedUrl, ignoreCase = true) }) return@edit
             preferences[orderedUrlsKey] = gson.toJson(current + normalizedUrl)
             val states = getCurrentEnabledStates(preferences).toMutableMap()

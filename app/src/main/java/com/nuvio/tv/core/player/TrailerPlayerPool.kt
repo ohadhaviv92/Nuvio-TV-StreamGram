@@ -2,7 +2,7 @@ package com.nuvio.tv.core.player
 
 import android.content.Context
 import android.text.Layout
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import androidx.compose.ui.geometry.Rect
 import androidx.media3.common.C
 import androidx.media3.common.Player

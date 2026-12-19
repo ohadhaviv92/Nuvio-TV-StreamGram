@@ -1,7 +1,7 @@
 package com.nuvio.tv.ui.screens.settings
 
 import android.content.Context
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import androidx.media3.common.util.UnstableApi
 import com.nuvio.tv.data.local.BufferSettings
 import com.nuvio.tv.data.local.PlayerSettings

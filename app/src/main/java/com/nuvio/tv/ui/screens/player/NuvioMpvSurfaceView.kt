@@ -2,7 +2,7 @@ package com.nuvio.tv.ui.screens.player
 
 import android.content.Context
 import android.util.AttributeSet
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import android.util.TypedValue
 import android.view.SurfaceHolder
 import com.nuvio.tv.data.local.MpvHardwareDecodeMode

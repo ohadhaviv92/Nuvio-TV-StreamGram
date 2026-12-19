@@ -1,6 +1,6 @@
 package com.nuvio.tv.ui.screens.player
 
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player

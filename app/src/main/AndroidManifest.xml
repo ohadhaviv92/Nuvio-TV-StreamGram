@@ -39,7 +39,7 @@
         android:allowBackup="false"
         android:banner="@mipmap/banner"
         android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
+        android:label="@string/streamgram_app_name"
         android:largeHeap="true"
         android:extractNativeLibs="true"
         android:usesCleartextTraffic="true"
@@ -53,6 +53,9 @@
         <meta-data
             android:name="io.sentry.tombstone.enable"
             android:value="true" />
+
+        <service android:name=".streamgram.StreamGramService" android:process=":streamgram" android:exported="false" android:stopWithTask="true" />
+        <activity android:name=".streamgram.StreamGramActivity" android:exported="false" android:label="StreamGram" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -95,7 +98,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
-                <data android:scheme="nuvio" />
+                <data android:scheme="nuvio-streamgram-tv" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -114,7 +117,7 @@
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
-            android:label="@string/app_name"
+            android:label="@string/streamgram_app_name"
             android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication.Launcher">
             <intent-filter>
@@ -131,7 +134,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_arctic_blue"
-            android:label="@string/app_name"
+            android:label="@string/streamgram_app_name"
             android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication.Launcher.ArcticBlue">
             <intent-filter>
@@ -148,7 +151,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_emerald"
-            android:label="@string/app_name"
+            android:label="@string/streamgram_app_name"
             android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication.Launcher.Emerald">
             <intent-filter>
@@ -165,7 +168,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_rose_gold"
-            android:label="@string/app_name"
+            android:label="@string/streamgram_app_name"
             android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication.Launcher.RoseGold">
             <intent-filter>
@@ -182,7 +185,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_copper"
-            android:label="@string/app_name"
+            android:label="@string/streamgram_app_name"
             android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication.Launcher.Copper">
             <intent-filter>
@@ -199,7 +202,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_graphite"
-            android:label="@string/app_name"
+            android:label="@string/streamgram_app_name"
             android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication.Launcher.Graphite">
             <intent-filter>

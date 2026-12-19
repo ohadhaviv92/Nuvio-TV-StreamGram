@@ -1,7 +1,7 @@
 package com.nuvio.tv.ui.screens.player
 
 import android.net.Uri
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.util.Locale

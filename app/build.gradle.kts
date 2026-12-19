@@ -135,10 +135,11 @@ android {
     ndkVersion = "29.0.14206865"
 
     defaultConfig {
-        applicationId = "com.nuvio.tv"
+        applicationId = "com.shontimedia.nuvio.streamgram.tv"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 24
         targetSdk = 36
+        externalNativeBuild { cmake { arguments("-DANDROID_STL=c++_shared"); abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") } }
         versionCode = 1087
         versionName = "1.2.0-beta.8"
 
@@ -179,9 +180,11 @@ android {
         buildConfigField("String", "SPONSOR_NAMES", buildConfigString(sponsorNames))
         buildConfigField("String", "SENTRY_DSN", buildConfigString(sentryDsn))
 
+        buildConfigField("boolean", "STREAMGRAM_CONFIGURED", (env("STREAMGRAM_BUNDLE_CREDENTIALS") == "1").toString())
+
         // In-app updater (GitHub Releases)
-        buildConfigField("String", "GITHUB_OWNER", "\"NuvioMedia\"")
-        buildConfigField("String", "GITHUB_REPO", "\"NuvioTV\"")
+        buildConfigField("String", "GITHUB_OWNER", "\"ohadhaviv92\"")
+        buildConfigField("String", "GITHUB_REPO", "\"Nuvio-TV-StreamGram\"")
     }
 
     flavorDimensions += "distribution"
@@ -207,13 +210,7 @@ android {
         }
     }
 
-    if (enableDoviNative) {
-        externalNativeBuild {
-            cmake {
-                path = file("src/main/cpp/CMakeLists.txt")
-            }
-        }
-    }
+    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
 
     signingConfigs {
         create("release") {
@@ -306,8 +303,8 @@ android {
         abi {
             isEnable = !buildingAppBundle
             reset()
-            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
-            isUniversalApk = true
+            include("armeabi-v7a", "arm64-v8a", "x86_64")
+            isUniversalApk = false
         }
     }
 
@@ -340,6 +337,8 @@ android {
             jniLibs.srcDirs("src/main/jniLibs")
             jniLibs.srcDir(layout.buildDirectory.dir("generated/usenet/jniLibs"))
             assets.srcDir(rootProject.file("native/usenet/licenses"))
+            assets.srcDir(rootProject.file("build/streamgram-tv/generated/assets"))
+            jniLibs.srcDir(rootProject.file("build/streamgram-tv/generated/jniLibs"))
         }
     }
 
@@ -362,6 +361,8 @@ android {
             )
         }
     }
+
+    testBuildType = "release"
 
     testOptions {
         unitTests.isReturnDefaultValues = true
@@ -652,3 +653,13 @@ dependencies {
 extra["usenetSdkDirectory"] = android.sdkDirectory.absolutePath
 extra["usenetNdkVersion"] = android.ndkVersion
 apply(from = rootProject.file("native/usenet/android.gradle.kts"))
+
+// Preparation is explicit so builds cannot silently change the credential variant.
+tasks.named("preBuild").configure {
+    doFirst {
+        val metadata = rootProject.file("build/streamgram-tv/generated/assets/streamgram/build.json")
+        check(metadata.exists()) { "Run python3 scripts/prepare-streamgram-tv.py first" }
+        val configured = metadata.readText().contains("\"configured\": true")
+        check(configured == (env("STREAMGRAM_BUNDLE_CREDENTIALS") == "1")) { "Reprepare StreamGram for this credential variant" }
+    }
+}

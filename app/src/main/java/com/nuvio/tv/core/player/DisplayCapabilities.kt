@@ -2,7 +2,7 @@ package com.nuvio.tv.core.player
 
 import android.app.Activity
 import android.os.Build
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import android.view.Display
 import kotlin.math.roundToInt
 

@@ -118,6 +118,19 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         // Before super.onCreate(): Hilt creates injected services there, and the budget is read once.
         MemoryBudget.init(this)
         super.onCreate()
+        val processName = (getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).runningAppProcesses
+            ?.firstOrNull { it.pid == android.os.Process.myPid() }?.processName
+        if (processName?.endsWith(":streamgram") == true) return
+        com.nuvio.tv.streamgram.StreamGramHost.init(this)
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(activity: Activity) { com.nuvio.tv.streamgram.StreamGramHost.acquire(activity, activity) }
+            override fun onActivityStopped(activity: Activity) { com.nuvio.tv.streamgram.StreamGramHost.release(activity) }
+            override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        })
         registerActivityLifecycleCallbacks(com.nuvio.tv.core.usenet.UsenetAppLifecycle())
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {

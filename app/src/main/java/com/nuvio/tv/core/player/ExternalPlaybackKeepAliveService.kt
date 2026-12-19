@@ -64,6 +64,7 @@ class ExternalPlaybackKeepAliveService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        com.nuvio.tv.streamgram.StreamGramHost.acquire(this, this)
         createNotificationChannel()
     }
 
@@ -94,6 +95,7 @@ class ExternalPlaybackKeepAliveService : Service() {
     override fun onDestroy() {
         handler.removeCallbacks(timeoutRunnable)
         Log.d(TAG, "Service destroyed")
+        com.nuvio.tv.streamgram.StreamGramHost.release(this)
         super.onDestroy()
     }
 

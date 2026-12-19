@@ -6,7 +6,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity

@@ -5,7 +5,7 @@ import android.content.Context
 import android.media.MediaExtractor
 import android.net.Uri
 import android.os.Build
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import android.view.Display
 import androidx.media3.common.MimeTypes
 import io.github.anilbeesetti.nextlib.mediainfo.MediaInfo

@@ -2,7 +2,7 @@ package com.nuvio.tv.ui.screens.player
 
 import android.app.Activity
 import android.os.SystemClock
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import com.nuvio.tv.R
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch

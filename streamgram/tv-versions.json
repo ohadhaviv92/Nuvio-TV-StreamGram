@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "streamgram": {
+    "version": "1.2.0",
+    "commit": "2f0a7cfa90fdd995e0412e517045ab0f45e0321f",
+    "url": "https://github.com/ohadhaviv92/streamgram/releases/download/v1.2.0/streamgram-v1.2.0-portable.tar.gz",
+    "sha256": "b560347f112e6a964954c28c7933efb5b5778f55f8b4b41203c726e6fa362858"
+  },
+  "node": {
+    "version": "24.20.0-0",
+    "url": "https://github.com/digidem/nodejs-mobile/releases/download/v24.20.0-0/nodejs-mobile-android-24.20.0-0.zip",
+    "sha256": "f5ffbaf4f2679fa9180b0758c637c2f8fc8828300f95129badf213a028fb37bb",
+    "license": {
+      "url": "https://raw.githubusercontent.com/digidem/nodejs-mobile/9011fa4364d33b6f5e05d1408051b7e08ffb8dae/LICENSE",
+      "sha256": "c373dabed995013e091b1908996a69a1647ef19d400e6c1fd4b7fb06d8bc0f66"
+    }
+  }
+}

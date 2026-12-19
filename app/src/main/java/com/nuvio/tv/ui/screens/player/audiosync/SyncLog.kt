@@ -1,6 +1,6 @@
 package com.nuvio.tv.ui.screens.player.audiosync
 
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import com.nuvio.tv.BuildConfig
 
 /** Debug-only logcat, with stream/subtitle URLs redacted before logging. */

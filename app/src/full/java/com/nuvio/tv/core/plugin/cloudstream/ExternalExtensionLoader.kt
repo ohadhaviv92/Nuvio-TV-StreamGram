@@ -2,7 +2,7 @@ package com.nuvio.tv.core.plugin.cloudstream
 
 import android.content.Context
 import android.os.Build
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import com.lagradost.cloudstream3.AcraApplication
 import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.MainAPI

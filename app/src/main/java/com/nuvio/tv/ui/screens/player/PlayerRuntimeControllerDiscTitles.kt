@@ -1,6 +1,6 @@
 package com.nuvio.tv.ui.screens.player
 
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import android.widget.Toast
 import com.nuvio.tv.R
 import kotlinx.coroutines.flow.update

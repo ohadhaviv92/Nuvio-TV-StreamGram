@@ -1,7 +1,7 @@
 package com.nuvio.tv.data.repository
 
 import android.content.Context
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.nuvio.tv.core.network.NetworkResult
@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import com.nuvio.tv.core.auth.AuthManager
 import com.nuvio.tv.core.sync.AddonSyncService
@@ -332,7 +333,29 @@ class AddonRepositoryImpl(
             }.flowOn(dispatcher)
         }
 
-    override fun getInstalledAddons(): Flow<List<Addon>> = installedAddonsFlow
+    // Share one ephemeral manifest fetch across consumers; never cache it on disk or sync it.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val streamGramAddon = com.nuvio.tv.streamgram.StreamGramHost.manifest.flatMapLatest { url ->
+        flow<Addon?> {
+            emit(null)
+            if (url != null) {
+                repeat(3) {
+                    val result = safeApiCall(context) { api.getManifest(url) }
+                    if (result is NetworkResult.Success) {
+                        emit(result.data.toDomain(url.removeSuffix("/manifest.json")))
+                        return@flow
+                    }
+                    delay(1000)
+                }
+            }
+        }
+    }.flowOn(dispatcher).let { source ->
+        source.stateIn(syncScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, null)
+    }
+
+    override fun getInstalledAddons(): Flow<List<Addon>> = combine(installedAddonsFlow, streamGramAddon) { installed, local ->
+        installed.filterNot { com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(it.baseUrl) } + listOfNotNull(local)
+    }
 
     override suspend fun fetchAddon(baseUrl: String): NetworkResult<Addon> {
         val cleanBaseUrl = canonicalizeUrl(baseUrl)
@@ -359,11 +382,16 @@ class AddonRepositoryImpl(
 
     override suspend fun addAddon(url: String) {
         val cleanUrl = canonicalizeUrl(url)
+        if (com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(cleanUrl)) return
         if (!preferences.addAddon(cleanUrl)) return
         triggerRemoteSync()
     }
 
     override suspend fun removeAddon(url: String) {
+        if (com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(url)) {
+            kotlinx.coroutines.withContext(Dispatchers.Main) { com.nuvio.tv.streamgram.StreamGramHost.setEnabled(false) }
+            return
+        }
         val cleanUrl = canonicalizeUrl(url)
         if (!preferences.removeAddon(cleanUrl)) return
         if (removeCachedManifest(cleanUrl)) {
@@ -374,11 +402,15 @@ class AddonRepositoryImpl(
     }
 
     override suspend fun setAddonOrder(urls: List<String>) {
-        if (!preferences.setAddonOrder(urls)) return
+        if (!preferences.setAddonOrder(urls.filterNot { com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(it) })) return
         triggerRemoteSync()
     }
 
     override suspend fun setAddonEnabled(url: String, enabled: Boolean) {
+        if (com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(url)) {
+            kotlinx.coroutines.withContext(Dispatchers.Main) { com.nuvio.tv.streamgram.StreamGramHost.setEnabled(enabled) }
+            return
+        }
         val cleanUrl = canonicalizeUrl(url)
         if (!preferences.setAddonEnabled(cleanUrl, enabled)) return
         if (enabled && getCachedManifest(cleanUrl) == null) {

@@ -3,7 +3,7 @@ package com.nuvio.tv.ui.screens.account
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.R
