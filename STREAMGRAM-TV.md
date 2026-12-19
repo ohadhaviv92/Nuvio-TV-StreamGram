@@ -24,7 +24,7 @@ Node runs once per disposable `:streamgram` service process. Disabling StreamGra
 
 The server listens on loopback port 8770. A private, authenticated TV bridge uses loopback port 8771. Phone setup temporarily opens port 8772 on the local network and requires the pairing QR/link. It expires after ten minutes and closes when leaving the StreamGram activity, closing setup, disabling, or restarting. Existing StreamGram admin authentication and same-origin checks remain in force. Local setup uses HTTP; use a trusted local network.
 
-Configuration, Telegram sessions, and the selected account live in Android's private app storage. Updates signed with the same key preserve them; uninstalling or clearing app data deletes them. Automatic Android backup is disabled. Runtime addon entries are excluded from persisted addon preferences and cloud addon sync. Private loopback paths are redacted from Android HTTP/player logs; raw Node output is discarded.
+Configuration, Telegram sessions, and the selected account live in Android's private app storage. Updates signed with the same key preserve them; uninstalling or clearing app data deletes them. Automatic Android backup is disabled. Runtime addon entries are excluded from persisted addon preferences and cloud addon/catalog sync. Saved-library sync strips local StreamGram source and artwork URLs while preserving the favorite’s metadata. Private loopback paths are redacted from Android HTTP/player logs; raw Node output is discarded.
 
 ## Credential variants
 
@@ -88,6 +88,6 @@ Keep `origin` on this fork and `upstream` on NuvioMedia/NuvioTV. Merge upstream 
 
 ### Local verification — 20 December 2026
 
-Signed release APKs for ARM64, ARMv7, and x86_64 passed resource-integrity, credential-omission, certificate, and native-alignment checks. The release APK passed the Android 35 ARM64 emulator test for embedded server startup, restart, and private-file persistence. The TV settings and phone-setup QR were also inspected on that emulator. Thirty-four targeted Kotlin tests, four credential-policy tests, three gateway tests, and the bundled setup/admin handoff smoke passed locally.
+Signed release APKs for ARM64, ARMv7, and x86_64 passed resource-integrity, credential-omission, certificate, and native-alignment checks. The release APK passed the Android 35 ARM64 emulator test for embedded server startup, restart, and private-file persistence. The TV settings and phone-setup QR were also inspected on that emulator. Targeted Kotlin tests, four credential-policy tests, three gateway tests, and the bundled setup/admin handoff smoke passed locally.
 
 This verification used an unconfigured build and no real Telegram account. Real login, playback, seeking, and physical-TV compatibility remain manual checks.

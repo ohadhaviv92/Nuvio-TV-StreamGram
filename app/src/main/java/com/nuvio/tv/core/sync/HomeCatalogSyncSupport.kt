@@ -138,7 +138,7 @@ private fun buildCatalogEntries(addons: List<Addon>): List<HomeCatalogSyncEntry>
     val entries = mutableListOf<HomeCatalogSyncEntry>()
     val seenKeys = mutableSetOf<String>()
 
-    addons.enabledAddons().forEach { addon ->
+    addons.enabledAddons().filterNot { com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(it.baseUrl) }.forEach { addon ->
         addon.catalogs
             .filter { it.shouldShowOnHomeForSync() }
             .forEach { catalog ->
