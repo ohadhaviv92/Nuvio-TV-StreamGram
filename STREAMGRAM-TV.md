@@ -46,6 +46,7 @@ python3 scripts/prepare-streamgram-tv.py
 python3 native/usenet/scripts/fetch_prebuilts.py
 node --test scripts/test-tv-gateway.cjs
 python3 scripts/test-streamgram-tv.py
+python3 scripts/smoke-streamgram-tv.py
 ./gradlew :app:testFullReleaseUnitTest --tests 'com.nuvio.tv.streamgram.*' --tests 'com.nuvio.tv.updater.*' :app:assembleFullRelease
 python3 scripts/package-streamgram-tv.py
 ```

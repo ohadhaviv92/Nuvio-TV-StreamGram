@@ -327,6 +327,9 @@ android {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
         }
     }
+    // Keep portable dependency dotfiles included in the resource integrity inventory.
+    androidResources { ignoreAssetsPattern = "!.svn:!.git:!CVS:!thumbs.db:!picasa.ini:!*~" }
+
     buildFeatures {
         compose = true
         buildConfig = true

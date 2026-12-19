@@ -77,13 +77,14 @@ jobs:
         run: |
           node --test scripts/test-tv-gateway.cjs
           python3 scripts/test-streamgram-tv.py
+          python3 scripts/smoke-streamgram-tv.py
       - name: Prepare upstream native dependencies
         run: |
           sdkmanager 'ndk;29.0.14206865' 'cmake;3.22.1'
           python3 native/usenet/scripts/fetch_prebuilts.py
           python3 native/usenet/scripts/check_prebuilts.py
       - name: Test and build signed APKs
-        run: ./gradlew :app:testFullReleaseUnitTest --tests 'com.nuvio.tv.streamgram.*' --tests 'com.nuvio.tv.updater.*' :app:assembleFullRelease :app:assembleFullReleaseAndroidTest --console=plain --stacktrace
+        run: ./gradlew :app:testFullReleaseUnitTest --tests 'com.nuvio.tv.streamgram.*' --tests 'com.nuvio.tv.updater.*' --tests 'com.nuvio.tv.data.repository.AddonManifestPlaceholderTest' :app:assembleFullRelease :app:assembleFullReleaseAndroidTest --console=plain --stacktrace
       - name: Verify packaged resources and signatures
         run: python3 scripts/package-streamgram-tv.py
       - uses: actions/upload-artifact@v6
