@@ -44,8 +44,12 @@ def verify(apk,abi,configured):
                 native.write_bytes(z.read(f'lib/{abi}/{name}'))
                 segments=subprocess.check_output([str(readelf),'-lW',str(native)],text=True)
                 loads=[line.split() for line in segments.splitlines() if line.strip().startswith('LOAD')]
-                if not loads or any(int(line[-1],16)<16384 for line in loads):
-                    raise ValueError('Native library is not 16 KB aligned: '+name)
+                # Android's 16 KB requirement applies to 64-bit ABIs. The NDK's
+                # 32-bit ARM libc++ retains 4 KB alignment.
+                # https://developer.android.com/guide/practices/page-sizes
+                minimum_alignment=4096 if abi=='armeabi-v7a' else 16384
+                if not loads or any(int(line[-1],16)<minimum_alignment for line in loads):
+                    raise ValueError(f'Native library has insufficient ELF alignment: {abi}/{name}')
     return True
 
 def main():
