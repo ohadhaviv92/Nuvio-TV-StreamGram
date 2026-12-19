@@ -52,6 +52,19 @@ def verify(apk,abi,configured):
                     raise ValueError(f'Native library has insufficient ELF alignment: {abi}/{name}')
     return True
 
+def certificate_fingerprint(output):
+    # Current tools identify signers by SDK range; older tools use "Signer #1".
+    # https://android.googlesource.com/platform/build/+/master/tools/releasetools/check_target_files_signatures.py
+    fingerprints = {
+        value.lower() for value in re.findall(
+            r"(?mi)^\s*Signer[^\r\n]* certificate SHA-256 digest:\s*([0-9a-f]{64})\s*$", output
+        )
+    }
+    if len(fingerprints) != 1:
+        raise ValueError('Expected one APK signing certificate; apksigner output:\n' + output)
+    return fingerprints.pop()
+
+
 def main():
     version,code=metadata()
     configured=os.environ.get('STREAMGRAM_BUNDLE_CREDENTIALS')=='1'
@@ -67,7 +80,7 @@ def main():
         apk=matches[0]
         verify(apk,abi,configured)
         output=subprocess.check_output([str(apksigner),'verify','--verbose','--print-certs',str(apk)],text=True)
-        certificate=re.search(r'Signer #1 certificate SHA-256 digest: (\w+)',output).group(1)
+        certificate=certificate_fingerprint(output)
         certificates.add(certificate)
         shutil.copyfile(apk,out/f'Nuvio-StreamGram-TV-{version}-{abi}{suffix}.apk')
     if len(certificates)!=1:raise ValueError('APK signing identities differ')

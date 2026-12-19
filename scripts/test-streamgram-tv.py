@@ -11,6 +11,9 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("config", ROOT / "scripts/streamgram-build-config.py")
 config = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(config)
+package_spec = importlib.util.spec_from_file_location("package_tv", ROOT / "scripts/package-streamgram-tv.py")
+package_tv = importlib.util.module_from_spec(package_spec)
+package_spec.loader.exec_module(package_tv)
 SYNTHETIC = {"TELEGRAM_API_ID": "12345", "TELEGRAM_API_HASH": "a" * 32,
              "TMDB_BEARER_TOKEN": "synthetic-token-not-a-real-secret"}
 
@@ -58,6 +61,21 @@ class BuildConfigurationTest(unittest.TestCase):
                 script = "const apply = require(process.argv[1]).applyBuildEnvironment; const env = {TELEGRAM_API_ID:'stale',TELEGRAM_API_HASH:'stale',TMDB_BEARER_TOKEN:'stale'}; apply(process.argv[2], env); console.log(JSON.stringify(env));"
                 actual = json.loads(subprocess.check_output(["node", "-e", script, module, directory], text=True))
                 self.assertEqual(actual, values)
+
+
+class CertificateOutputTest(unittest.TestCase):
+    def test_numbered_and_sdk_range_signer_formats(self):
+        fingerprint = "ab" * 32
+        for prefix in ("Signer #1", "Signer (minSdkVersion=24, maxSdkVersion=32)"):
+            output = f"Verifies\n{prefix} certificate SHA-256 digest: {fingerprint}\n"
+            self.assertEqual(package_tv.certificate_fingerprint(output), fingerprint)
+        ranges = "\n".join(f"Signer (minSdkVersion={sdk}, maxSdkVersion=99) certificate SHA-256 digest: {fingerprint}" for sdk in (24, 33))
+        self.assertEqual(package_tv.certificate_fingerprint(ranges), fingerprint)
+
+    def test_missing_or_different_certificates_are_rejected(self):
+        for output in ("Verifies\n", "Signer #1 certificate SHA-256 digest: " + "ab" * 32 + "\nSigner #2 certificate SHA-256 digest: " + "cd" * 32):
+            with self.assertRaises(ValueError):
+                package_tv.certificate_fingerprint(output)
 
 
 if __name__ == "__main__":
