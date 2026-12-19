@@ -43,10 +43,10 @@ class StreamGramService : Service() {
                 System.loadLibrary("streamgram_host")
                 val result = startNode(File(resources, "tv-bootstrap.cjs").absolutePath, home.absolutePath)
                 error("Node exited ($result)")
-            } catch (_: Throwable) {
+            } catch (failure: Throwable) {
                 val launch = runCatching { JSONObject(File(home, "launch.json").readText()) }.getOrNull()
                 val state = JSONObject().put("phase", "failed").put("nonce", launch?.optString("secret"))
-                    .put("updatedAt", System.currentTimeMillis()).put("error", "StreamGram could not start. Check storage and restart it.")
+                    .put("updatedAt", System.currentTimeMillis()).put("error", "StreamGram could not start (${failure.javaClass.simpleName}). Check storage and restart it.")
                 File(home, "state.json.tmp").writeText(state.toString())
                 File(home, "state.json.tmp").renameTo(File(home, "state.json"))
             }
