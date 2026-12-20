@@ -1,0 +1,45 @@
+name: Sync Nuvio TV and StreamGram releases
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: Verify the latest archive without committing or building
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: sync-streamgram-tv
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'ohadhaviv92/Nuvio-TV-StreamGram' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: dev
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Test release selection and version updates
+        run: python3 scripts/test-sync-streamgram-tv.py
+      - name: Check both sources and dispatch configured APK release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.preview }}
+        run: |
+          if [[ "$PREVIEW" == true ]]; then
+            python3 scripts/sync-streamgram-tv.py
+          else
+            python3 scripts/sync-streamgram-tv.py --apply
+          fi

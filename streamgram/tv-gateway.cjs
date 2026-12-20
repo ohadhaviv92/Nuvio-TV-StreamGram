@@ -29,13 +29,9 @@ async function body(req) {
   }
   return data ? JSON.parse(data) : {};
 }
-function createGateway({secret, upstreamPort = 8770, bridgePort = 8771, lanPort = 8772, onAccount, getLocalEntries = localEntries, now = Date.now, setupMs = SETUP_MS}) {
-  let lan, token = '', expires = 0, entries = [], adminCookie = '', closing;
+function createGateway({secret, upstreamPort = 8770, bridgePort = 8771, lanPort = 8772, control, getLocalEntries = localEntries, now = Date.now, setupMs = SETUP_MS}) {
+  let lan, token = '', expires = 0, entries = [], closing;
   const loopback = `http://127.0.0.1:${upstreamPort}`;
-  function capture(response) {
-    const cookies = response.headers['set-cookie'] || [];
-    for (const cookie of cookies) if (cookie.startsWith('streamgram_admin=')) adminCookie = cookie.split(';')[0];
-  }
   async function closeLan() {
     token = ''; expires = 0;
     if (lan) {
@@ -69,6 +65,36 @@ function createGateway({secret, upstreamPort = 8770, bridgePort = 8771, lanPort 
           return json(res, 200, {success:true});
         }
         if (!(req.headers.cookie || '').split(';').some(c => c.trim() === `sg_tv_pair=${token}`)) return json(res, 403, {message:'Scan the setup QR on the TV.'});
+        if (control) {
+          if (control.stopped()) {
+            if (req.method === 'POST' && req.url === '/tv/start') {
+              await control.run('start');
+              res.writeHead(303, {Location:'/', 'Cache-Control':'no-store'});
+              return res.end();
+            }
+            if (req.method !== 'GET' || req.url !== '/') return json(res, 503, {message:'Server stopped'});
+            res.writeHead(200, {'Content-Type':'text/html', 'Cache-Control':'no-store',
+              'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"});
+            return res.end(`<!doctype html><meta name="viewport" content="width=device-width"><title>StreamGram TV</title>
+              <style>body{background:#141414;color:white;font:18px system-ui;padding:32px}button{padding:14px 24px;border-radius:24px;font:inherit}</style>
+              <h1>StreamGram</h1><p>Server stopped</p><form method="post" action="/tv/start"><button>Start server</button></form>`);
+          }
+          if (req.url === '/tv/bootstrap' && req.method === 'GET') return json(res, 200, control.credentials());
+          // Embedded discovery trusts loopback, so authorize it before proxying from the LAN.
+          const route = new URL(loopback + req.url).pathname.toLowerCase();
+          if (req.url === '/tv/control' || route.startsWith('/embedded/')) {
+            const authorized = await adminAuthorized(req.headers.cookie);
+            if (!authorized) return json(res, 401, {message:'Sign in as administrator.'});
+            if (req.url === '/tv/control') {
+              if (req.method === 'GET') return json(res, 200, control.accounts());
+              if (req.method !== 'POST') return json(res, 405, {});
+              const {action, id} = await body(req);
+              if (!['stop','restart','select'].includes(action)) return json(res, 400, {});
+              await control.run(action, id);
+              return json(res, 200, {success:true});
+            }
+          }
+        }
         proxy(req, res);
       } catch { if (!res.headersSent) json(res, 400, {message:'Setup request failed'}); else res.destroy(); }
     });
@@ -80,7 +106,6 @@ function createGateway({secret, upstreamPort = 8770, bridgePort = 8771, lanPort 
     for (const key of Object.keys(headers)) if (key.startsWith('x-forwarded') || key === 'forwarded' || key === 'x-nuvio-host') delete headers[key];
     if (headers.origin) headers.origin = loopback;
     const upstream = http.request(loopback + req.url, {method:req.method, headers}, response => {
-      capture(response);
       const responseHeaders = {...response.headers, 'cache-control':'no-store'};
       delete responseHeaders['access-control-allow-origin'];
       res.writeHead(response.statusCode, responseHeaders);
@@ -90,18 +115,15 @@ function createGateway({secret, upstreamPort = 8770, bridgePort = 8771, lanPort 
     req.on('aborted', () => upstream.destroy());
     req.pipe(upstream);
   }
-  function requestApi(path, method, payload) {
+  function adminAuthorized(cookie) {
+    // Check this browser's session on every command. Never reuse another paired phone's admin cookie.
     return new Promise((resolve, reject) => {
-      const data = JSON.stringify(payload || {});
-      const req = http.request(loopback + path, {method, headers:{'Content-Type':'application/json', 'Content-Length':Buffer.byteLength(data), cookie:adminCookie, origin:loopback}}, response => {
-        capture(response);
-        let raw='';
-        response.on('data', b => { raw += b; if (raw.length > 2*1024*1024) response.destroy(); });
-        response.on('end', () => { try { resolve({code:response.statusCode, data:JSON.parse(raw)}); } catch { reject(new Error('Invalid server response')); } });
-        response.on('error', reject);
+      const request = http.get(loopback + '/setup/admin-status', {headers:{cookie:cookie || ''}}, response => {
+        response.resume();
+        resolve(response.statusCode === 200);
       });
-      req.setTimeout(60000, () => req.destroy(new Error('Timed out')));
-      req.on('error', reject); req.end(data);
+      request.setTimeout(5000, () => request.destroy(new Error('Timed out')));
+      request.on('error', reject);
     });
   }
   const bridge = http.createServer(async (req, res) => {
@@ -110,9 +132,7 @@ function createGateway({secret, upstreamPort = 8770, bridgePort = 8771, lanPort 
       const input = await body(req);
       if (input.action === 'openSetup') return json(res, 200, await openLan());
       if (input.action === 'closeSetup') { await closeLan(); return json(res, 200, {success:true}); }
-      if (input.action === 'account') { await onAccount(input.id); return json(res, 200, {success:true}); }
-      if (input.action !== 'api' || !/^\/(setup\/(status|admin-status)|admin\/login|auth\/(send-code|verify-code|qr\/generate|qr\/status\/[A-Za-z0-9_-]+))$/.test(input.path) || !['GET','POST'].includes(input.method)) return json(res, 400, {message:'Unknown TV command'});
-      json(res, 200, await requestApi(input.path, input.method, input.payload));
+      return json(res, 400, {message:'Unknown TV command'});
     } catch { json(res, 500, {message:'Operation failed. Check StreamGram setup, credentials, and connection.'}); }
   });
   const interval = setInterval(() => { if (expires && now() >= expires) void closeLan(); }, 1000);
@@ -121,6 +141,7 @@ function createGateway({secret, upstreamPort = 8770, bridgePort = 8771, lanPort 
     async start() { await new Promise((resolve,reject) => {bridge.once('error',reject); bridge.listen(bridgePort,'127.0.0.1',resolve);}); },
     async close() { clearInterval(interval); await closeLan(); await new Promise(resolve => {bridge.close(resolve);bridge.closeAllConnections();}); },
     address:() => bridge.address(),
+    pairing:() => !!token && now() < expires,
   };
 }
 module.exports = {createGateway, sameLan};

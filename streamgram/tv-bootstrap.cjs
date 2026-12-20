@@ -7,48 +7,113 @@ const home = process.env.NUVIO_SG_DATA;
 const launch = JSON.parse(fs.readFileSync(path.join(home, 'launch.json')));
 const port = 8770;
 const stateFile = path.join(home, 'state.json');
-const addonFile = path.join(home, 'addon.json');
-let app, gateway, failed = false;
-const state = {nonce:launch.secret, phase:'starting', manifestUrl:null, accounts:[]};
+const pausedFile = path.join(home, 'paused.json');
+const selectionFile = path.join(home, 'selection.json');
+let app, gateway, instance, settings, addon, telegram;
+let failed = false, busy = false, selected = launch.account || '';
+let lastCheck, checkedAt = 0, connected = false;
+const state = {nonce:launch.secret, phase:'starting', manifestUrl:null};
 function publish(patch) {
   Object.assign(state, patch, {updatedAt:Date.now(), pid:process.pid});
   fs.writeFileSync(stateFile+'.tmp', JSON.stringify(state), {mode:0o600});
   fs.renameSync(stateFile+'.tmp',stateFile);
 }
-function snapshot() {
-  let accounts=[], manifestUrl=null;
-  try {
-    const config=JSON.parse(fs.readFileSync(path.join(home,'data/config.json')));
-    accounts=Object.entries(config.users || {}).filter(([,u])=>u.sessionString).map(([id,u],i)=>({id,label:u.name || `Telegram account ${i+1}`}));
-    const addon=JSON.parse(fs.readFileSync(addonFile));
-    const url=new URL(addon.manifestUrl);
-    if (/^\/[A-Za-z0-9_-]+\/manifest\.json$/.test(url.pathname)) manifestUrl=`http://127.0.0.1:${port}${url.pathname}`;
-  } catch {}
-  publish({accounts,manifestUrl});
+function credentials() {
+  const config = instance.getConfig();
+  return {apiIdConfigured:!!config.telegram.apiId, apiHashConfigured:!!config.telegram.apiHash,
+    tmdbConfigured:!!config.tmdb.bearerToken};
 }
+function accounts() {
+  return Object.values(instance.getUsers()).filter(user => user.sessionString && user.token)
+    .map((user,i) => ({id:user.token, label:user.name || 'Telegram •••• ' + (user.phone?.slice(-4) || (i+1))}));
+}
+function select(id) {
+  fs.writeFileSync(selectionFile, JSON.stringify({id}), {mode:0o600});
+  settings.set('integration.addonAccountToken', id);
+  selected = id;
+  lastCheck = null;
+}
+function snapshot() {
+  if (!app || busy) return publish({paused:!app, manifestUrl:null, connected:false, selectionRequired:false});
+  const configured = Object.values(credentials()).every(Boolean);
+  const users = instance.getUsers();
+  if (selected && !users[selected]?.sessionString) select('');
+  const {manifestUrl, status} = addon.snapshot();
+  const pathname = manifestUrl && new URL(manifestUrl).pathname;
+  const url = configured && /^\/[A-Za-z0-9_-]+\/manifest\.json$/.test(pathname)
+    ? `http://127.0.0.1:${port}${pathname}` : null;
+  const user = url && users[pathname.split('/')[1]];
+  // Probe only while the settings screen is open. A stored session can be revoked.
+  if (!user || lastCheck?.session !== user.sessionString) {
+    lastCheck = null;
+    connected = false;
+  }
+  if (user && gateway.pairing() && (!lastCheck || (!lastCheck.pending && Date.now() - checkedAt > 60000))) {
+    const check = lastCheck = {session:user.sessionString, pending:true};
+    telegram.checkTelegramConnection(user.token, user.sessionString)
+      .then(ok => { if (lastCheck === check) connected = ok; })
+      .catch(() => { if (lastCheck === check) connected = false; })
+      .finally(() => { check.pending = false; checkedAt = Date.now(); });
+  }
+  publish({paused:false, configured, connected, manifestUrl:url, selectionRequired:status === 'selection-required'});
+}
+async function openServer() {
+  const load = createRequire(path.join(__dirname, 'server/package.json'));
+  process.env.STREAMGRAM_ADDON_ACCOUNT_TOKEN = selected;
+  const startStreamGram = load('./dist/bootstrap.js').startStreamGram;
+  app = await startStreamGram({embedded:true});
+  telegram = app.get(load('./dist/modules/telegram/telegram.service.js').TelegramNestService);
+  instance = app.get(load('./dist/modules/user/instance-config.service.js').InstanceConfigService);
+  settings = app.get(load('@nestjs/config').ConfigService);
+  addon = app.get(load('./dist/modules/user/addon-manifest-export.service.js').AddonManifestExportService);
+  fs.rmSync(pausedFile,{force:true});
+}
+const control = {
+  stopped:() => !app, credentials, accounts,
+  async run(action, id) {
+    if (busy) throw new Error('Server busy');
+    if (action === 'select') {
+      if (!accounts().some(account => account.id === id)) throw new Error('Unknown account');
+      select(id);
+      snapshot();
+      return;
+    }
+    busy = true;
+    try {
+      if (app) {
+        fs.writeFileSync(pausedFile, JSON.stringify({configured:state.configured}), {mode:0o600});
+        lastCheck = null;
+        connected = false;
+        const previous = app;
+        app = null;
+        snapshot();
+        await previous.close();
+      }
+      if (action !== 'stop') await openServer();
+    } finally {
+      busy = false;
+      snapshot();
+    }
+  }
+};
 async function fail(error) {
   if (failed) return;
   failed=true;
-  publish({phase:'failed',manifestUrl:null,accounts:[],error:error?.code==='EADDRINUSE' ? 'A StreamGram port is already in use. Restart after closing the other server.' : 'StreamGram stopped. Restart it and check available storage and network.'});
+  publish({phase:'failed',manifestUrl:null,error:error?.code==='EADDRINUSE' ? 'A StreamGram port is already in use.' : 'StreamGram stopped. Check available storage and network.'});
   try {await gateway?.close();}catch{}
   try {await app?.close();}catch{}
-  // The Android host owns this process and can stop/restart it safely.
 }
 async function start() {
   require('./build-environment.cjs').applyBuildEnvironment(__dirname);
-  Object.assign(process.env,{NODE_ENV:'production',STREAMGRAM_EMBEDDED:'1',HOST:'127.0.0.1',PORT:String(port),PUBLIC_URL:`http://127.0.0.1:${port}`,DATA_DIR:path.join(home,'data'),STREAMGRAM_ADDON_EXPORT_FILE:addonFile,STREAMGRAM_ADDON_ACCOUNT_TOKEN:launch.account || ''});
-  fs.rmSync(addonFile,{force:true});
+  Object.assign(process.env,{NODE_ENV:'production',STREAMGRAM_EMBEDDED:'1',HOST:'127.0.0.1',PORT:String(port),PUBLIC_URL:`http://127.0.0.1:${port}`,DATA_DIR:path.join(home,'data')});
   publish({phase:'starting'});
-  const load=createRequire(path.join(__dirname,'server/package.json'));
-  const {startStreamGram}=load('./dist/bootstrap.js');
-  app=await startStreamGram({embedded:true});
-  gateway=createGateway({secret:launch.secret,onAccount:async id=>{
-    if (!state.accounts.some(a=>a.id===id)) throw new Error('Unknown account');
-    // Persist selection privately; host restarts the service with this account.
-    fs.writeFileSync(path.join(home,'selection.json'),JSON.stringify({id}),{mode:0o600});
-  }});
+  gateway = createGateway({secret:launch.secret, control});
+  // Previous versions exported the selected account's private URL to disk.
+  fs.rmSync(path.join(home, 'addon.json'), {force:true});
+  if (fs.existsSync(pausedFile)) state.configured = JSON.parse(fs.readFileSync(pausedFile)).configured;
+  else await openServer();
   await gateway.start();
-  publish({phase:'running'});
+  state.phase = 'running';
   snapshot();
   setInterval(()=>{if (!failed) snapshot();},1000);
 }

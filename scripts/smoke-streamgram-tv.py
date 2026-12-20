@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise bundled setup/admin handoff without contacting Telegram or using an account."""
+"""Exercise bundled phone setup and lifecycle without contacting Telegram or using an account."""
 import http.cookiejar
 import json
 import os
@@ -22,7 +22,7 @@ def main():
         try:
             with opener.open(req,timeout=20) as response:
                 raw=response.read()
-                return response.status,json.loads(raw) if raw else {}
+                return response.status,json.loads(raw) if response.headers.get_content_type()=='application/json' else raw
         except urllib.error.HTTPError as error:return error.code,json.loads(error.read())
     with tempfile.TemporaryDirectory() as directory:
         home=Path(directory)
@@ -51,20 +51,38 @@ def main():
             origin=pair_url.rsplit('/',1)[0]
             assert request(pair_url,{'token':'invalid'},{'Origin':origin})[0]==403
             assert request(pair_url,{'token':token},{'Origin':origin})[0]==200
+            flags=request(origin+'/tv/bootstrap')[1]
+            assert set(flags)=={'apiIdConfigured','apiHashConfigured','tmdbConfigured'}
+            assert all(isinstance(value,bool) for value in flags.values())
             synthetic={'apiId':'12345','apiHash':'a'*32,'tmdbBearerToken':'synthetic-not-a-real-token','publicUrl':'http://127.0.0.1:8770','adminProtection':True,'adminPassword':'synthetic-admin-password'}
             assert request(origin+'/setup/initialize',synthetic,{'Origin':origin})[0]==200
-            assert rpc({'action':'api','path':'/setup/admin-status','method':'GET'})['code']==200
+            assert request(origin+'/setup/admin-status')[0]==200
+            assert request(origin+'/tv/control')[1]==[]
+            assert request(origin+'/tv/control',{'action':'restart'})[0]==200
+            assert request(origin+'/setup/status')[1]['managementInitialized']
+            if request(origin+'/tv/control')[0]==401:
+                assert request(origin+'/admin/login',{'password':'synthetic-admin-password'})[0]==200
+            assert request(origin+'/tv/control',{'action':'stop'})[0]==200
+            assert b'Start server' in request(origin+'/')[1]
+            assert request(origin+'/tv/start',{})[0]==200
+            assert request(origin+'/setup/status')[1]['managementInitialized']
             rpc({'action':'closeSetup'})
         finally:stop(child)
         secret=uuid.uuid4().hex
         (home/'launch.json').write_text(json.dumps({'secret':secret}))
+        opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         child=start()
         try:
-            assert rpc({'action':'api','path':'/setup/admin-status','method':'GET'})['code']==401
-            assert rpc({'action':'api','path':'/admin/login','method':'POST','payload':{'password':'synthetic-admin-password'}})['code']==200
-            assert rpc({'action':'api','path':'/setup/admin-status','method':'GET'})['code']==200
+            pair_url,token=rpc({'action':'openSetup'})['url'].split('#',1)
+            origin=pair_url.rsplit('/',1)[0]
+            assert request(pair_url,{'token':token},{'Origin':origin})[0]==200
+            assert request(origin+'/tv/control',{'action':'stop'})[0]==401
+            assert request(origin+'/embedded/addon?source=tv')[0]==401
+            assert request(origin+'/admin/login',{'password':'synthetic-admin-password'})[0]==200
+            assert request(origin+'/tv/control')[0]==200
+            assert request(origin+'/tv/control',{'action':'select','id':'unknown'})[0]==400
             assert json.loads((home/'state.json').read_text())['manifestUrl'] is None
         finally:stop(child)
-    print('Bundled setup smoke passed: phone pairing, protected setup, TV session handoff, persistence, and admin unlock after restart. No Telegram account used.')
+    print('Bundled setup smoke passed: phone pairing, protected setup, phone server controls, persistence, and admin unlock after restart. No Telegram account used.')
 
 if __name__=='__main__':main()

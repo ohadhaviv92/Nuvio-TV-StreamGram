@@ -24,14 +24,22 @@ class StreamGramSmokeTest {
                 StreamGramHost.acquire(context,owner)
                 StreamGramHost.setEnabled(true)
             }
-            activity = instrumentation.startActivitySync(Intent(context, StreamGramActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            activity = instrumentation.startActivitySync(Intent(context, com.nuvio.tv.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             instrumentation.waitForIdleSync()
             val started = withTimeout(180000) {StreamGramHost.state.first {it.optString("phase") in listOf("running", "failed")}}
             assertEquals(started.optString("error"), "running", started.optString("phase"))
             instrumentation.uiAutomation.takeScreenshot()?.let { screenshot ->
                 File(context.getExternalFilesDir(null), "streamgram-smoke.png").outputStream().use { screenshot.compress(Bitmap.CompressFormat.PNG, 100, it) }
             }
-            assertTrue(StreamGramHost.api("/setup/status","GET").getBoolean("embedded"))
+            val setup = StreamGramHost.openSetup()
+            assertTrue(setup.getString("url").contains(":8772/pair#"))
+            assertTrue(setup.getLong("expires") > System.currentTimeMillis())
+            fun pairingPortOpen() = runCatching {
+                java.net.Socket("127.0.0.1", 8772).use { it.isConnected }
+            }.getOrDefault(false)
+            assertTrue(pairingPortOpen())
+            instrumentation.runOnMainSync { StreamGramHost.closeSetup() }
+            withTimeout(5000) { while (pairingPortOpen()) delay(100) }
             assertNull(StreamGramHost.manifest.value)
             sentinel.writeText("persistent")
             instrumentation.runOnMainSync {StreamGramHost.restart()}

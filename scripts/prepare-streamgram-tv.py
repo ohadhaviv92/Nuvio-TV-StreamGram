@@ -58,6 +58,14 @@ def prepare():
     for key in ('version', 'commit'):
         if metadata[key] != versions['streamgram'][key]:
             raise ValueError('StreamGram provenance mismatch')
+    web = app / 'public/js'
+    shutil.copyfile(ROOT / 'streamgram/tv-embedded.js', web / 'embedded.js')
+    # The same phone scans the pairing QR and receives the Telegram code.
+    auth = web / 'auth.js'
+    source = auth.read_text()
+    if source.count('\n  qr();') != 1:
+        raise ValueError('Check the Telegram sign-in mode in the pinned web app')
+    auth.write_text(source.replace('\n  qr();', '\n  phoneMode();'))
     for p in app.rglob('.gitattributes'):
         p.unlink()
     for p in app.rglob('*'):

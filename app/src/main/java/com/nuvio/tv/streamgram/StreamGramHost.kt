@@ -76,6 +76,7 @@ object StreamGramHost {
             while (isActive) {
                 val current = runCatching { JSONObject(File(home, "state.json").readText()) }.getOrNull()
                 if (current?.optString("nonce") == secret && System.currentTimeMillis() - current.optLong("updatedAt") < 10000) {
+                    ensureActive()
                     mutableState.value = current
                     mutableManifest.value = if (current.optString("phase") == "running") current.optString("manifestUrl").takeIf { StreamGramPolicy.isManifest(it) } else null
                 } else if (current != null && mutableState.value.optString("phase") == "running") {
@@ -95,11 +96,20 @@ object StreamGramHost {
         mutableState.value = JSONObject().put("phase", "stopped")
         if (bound) { bound = false; runCatching { app.unbindService(connection) } }
     }
-    suspend fun rpc(input: JSONObject): JSONObject {
-        return if (input.optString("action") in listOf("openSetup", "closeSetup")) {
-            setupMutex.withLock { request(input) }
-        } else request(input)
+    suspend fun openSetup(): JSONObject = setupMutex.withLock {
+        request(JSONObject().put("action", "openSetup"))
     }
+
+    fun closeSetup() {
+        // Queue closure before a new screen can open a session. Start on Main so
+        // request's withContext(IO) always dispatches the blocking HTTP call.
+        scope.launch(Dispatchers.Main.immediate) {
+            setupMutex.withLock {
+                runCatching { request(JSONObject().put("action", "closeSetup")) }
+            }
+        }
+    }
+
     private suspend fun request(input: JSONObject): JSONObject = withContext(Dispatchers.IO) {
         val current = mutableState.value
         check(bound && current.optString("phase") == "running" && current.optString("nonce") == secret &&
@@ -114,18 +124,4 @@ object StreamGramHost {
             result
         }
     }
-    suspend fun api(path: String, method: String = "POST", payload: JSONObject = JSONObject()): JSONObject {
-        val result = rpc(JSONObject().put("action", "api").put("path", path).put("method", method).put("payload", payload))
-        val data = result.optJSONObject("data") ?: JSONObject()
-        check(result.optInt("code") in 200..299) {
-            when (result.optInt("code")) {
-                401, 403 -> "Unlock StreamGram with its admin password, or complete setup on your phone."
-                429 -> "Too many attempts. Wait before trying again."
-                else -> "Could not complete the request. Check the values, QR expiry, and connection; then retry."
-            }
-        }
-        return data
-    }
-    suspend fun selectAccount(id: String) { rpc(JSONObject().put("action", "account").put("id", id)); withContext(Dispatchers.Main) { restart() } }
-    fun closeSetup() { scope.launch(start = CoroutineStart.UNDISPATCHED) { runCatching { rpc(JSONObject().put("action", "closeSetup")) } } }
 }

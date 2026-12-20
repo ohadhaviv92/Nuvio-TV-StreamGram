@@ -107,6 +107,7 @@ import kotlin.math.roundToInt
 
 private enum class IntegrationSettingsSection {
     Hub,
+    StreamGram,
     Debrid,
     Usenet,
     Tmdb,
@@ -1098,13 +1099,14 @@ private fun IntegrationSettingsContent(
     animeSkipFocusRequester: FocusRequester,
     autoFocusEnabled: Boolean
 ) {
-    val streamGramContext = androidx.compose.ui.platform.LocalContext.current
+    val streamGramFocusRequester = remember { FocusRequester() }
     BackHandler(enabled = selectedSection != IntegrationSettingsSection.Hub) {
         onSelectSection(IntegrationSettingsSection.Hub)
     }
     val hubEntryFocusRequester = when (hubReturnSection) {
         IntegrationSettingsSection.Hub ->
             initialFocusRequester ?: hubFocusRequester
+        IntegrationSettingsSection.StreamGram -> streamGramFocusRequester
         IntegrationSettingsSection.Debrid -> debridFocusRequester
         IntegrationSettingsSection.Usenet -> usenetFocusRequester
         IntegrationSettingsSection.Tmdb -> tmdbFocusRequester
@@ -1119,6 +1121,7 @@ private fun IntegrationSettingsContent(
         if (!autoFocusEnabled) return@LaunchedEffect
         val requester = when (selectedSection) {
             IntegrationSettingsSection.Hub -> hubEntryFocusRequester
+            IntegrationSettingsSection.StreamGram -> streamGramFocusRequester
             IntegrationSettingsSection.Debrid -> debridFocusRequester
             IntegrationSettingsSection.Usenet -> usenetFocusRequester
             IntegrationSettingsSection.Tmdb -> tmdbFocusRequester
@@ -1166,9 +1169,12 @@ private fun IntegrationSettingsContent(
                             item(key = "integration_hub_streamgram") {
                                 SettingsActionRow(
                                     title = "StreamGram",
-                                    subtitle = "Telegram login, phone setup, and embedded streaming",
+                                    subtitle = stringResource(R.string.sg_subtitle),
                                     leadingIcon = Icons.Default.Link,
-                                    onClick = { streamGramContext.startActivity(android.content.Intent(streamGramContext, com.nuvio.tv.streamgram.StreamGramActivity::class.java)) }
+                                    onClick = { onSelectSection(IntegrationSettingsSection.StreamGram) },
+                                    modifier = if (hubEntryTargetSection == IntegrationSettingsSection.StreamGram) {
+                                        Modifier.focusRequester(hubEntryFocusRequester)
+                                    } else Modifier
                                 )
                             }
                             item(key = "integration_hub_usenet") {
@@ -1229,6 +1235,8 @@ private fun IntegrationSettingsContent(
                 }
             }
         }
+
+        IntegrationSettingsSection.StreamGram -> StreamGramSettingsContent(streamGramFocusRequester)
 
         IntegrationSettingsSection.Debrid -> {
             DebridSettingsContent(

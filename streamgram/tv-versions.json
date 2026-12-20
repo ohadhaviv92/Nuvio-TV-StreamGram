@@ -14,5 +14,9 @@
       "url": "https://raw.githubusercontent.com/digidem/nodejs-mobile/9011fa4364d33b6f5e05d1408051b7e08ffb8dae/LICENSE",
       "sha256": "c373dabed995013e091b1908996a69a1647ef19d400e6c1fd4b7fb06d8bc0f66"
     }
+  },
+  "nuvio": {
+    "tag": "1.2.0-beta.8",
+    "commit": "e52632387e4f3895beaa46cecb34d7741fa301d8"
   }
 }

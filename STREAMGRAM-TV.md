@@ -8,21 +8,21 @@ Repository: https://github.com/ohadhaviv92/Nuvio-TV-StreamGram
 
 Install the APK matching your TV: `arm64-v8a` (64-bit ARM), `armeabi-v7a` (32-bit ARM), or `x86_64` (Intel/emulator). Android 7.0 / API 24 or later is required. The app identity is `com.shontimedia.nuvio.streamgram.tv`, separate from official Nuvio TV.
 
-1. Open **Settings → Integrations → StreamGram** and select **Enable StreamGram**. First startup extracts and verifies bundled resources; allow up to a few minutes on slow devices.
-2. Select **Setup with phone · QR**. Scan using your phone camera while connected to the same Wi-Fi. Keep this TV screen open. If your network isolates clients, the phone cannot connect; use a network that permits local device access.
-3. Complete StreamGram setup and choose an admin password. In an unconfigured APK, supply your Telegram API ID/hash and TMDB bearer token. Keep Public URL at `http://127.0.0.1:8770` for playback on this TV.
-4. Select **Connect Telegram · QR** on the TV. In Telegram on your phone, open **Settings → Devices → Link Desktop Device**. Alternatively, select **Connect Telegram · phone/code**, enter your number, request the code, and enter the code delivered by Telegram. Enter your Telegram two-step password when requested.
-5. Select an account if you connect more than one. Its addon is added automatically. Search and play through Nuvio's normal interface.
+1. Open **Settings → Integrations → StreamGram**. Switch on **Enable StreamGram**. Allow a few minutes for the first launch to verify and extract the bundled resources.
+2. Keep this screen open and scan the QR with a phone camera on the same trusted network. If the network isolates clients, use a network that permits local device access.
+3. On the phone, enter any missing Telegram API ID, Telegram API hash and TMDB bearer token. Bundled values are detected automatically. Set an admin password and select **Save & start server**. The local management service can run before credentials are available.
+4. Choose **Connect Telegram** on the phone. Enter your phone number with country code, the code Telegram sends and your two-step password if prompted. The phone page also offers Telegram's own login QR for a second device.
+5. Use the phone to add or switch accounts, reconnect, change preferences, or stop and restart the server. The selected account's addon is added automatically. After a stop, the phone page offers **Start server**. Switching off the TV integration shuts down both the server and pairing service and preserves saved settings.
 
-The setup QR and Telegram QR are different: one opens the local setup website; the other signs Telegram into this TV. After a runtime restart, use **Unlock with admin password** before another Telegram login if the setup session is no longer available.
+To manage an existing connection, open the same TV panel and scan the current QR. Each code lasts ten minutes. When it expires the TV shows a new code and the phone must pair again. Leaving the panel revokes access.
 
 ## Runtime and privacy
 
 StreamGram and Node are embedded in the APK. Users do not install Node, Docker, or a separate server. The portable server and Android runtime are pinned by URL and SHA-256 in `streamgram/tv-versions.json`. Existing portable dependency implementations are retained.
 
-Node runs once per disposable `:streamgram` service process. Disabling StreamGram, leaving the app while no supported external playback service is active, or selecting restart releases that process. Returning to the enabled app starts it again. A process failure is displayed and requires an explicit restart; it does not trigger an endless restart loop. Force-stop terminates the service. Android can reclaim background processes.
+Node runs once per disposable `:streamgram` service process. Disabling StreamGram or leaving the app while no supported external playback service is active releases that process. Phone server controls start and stop the embedded HTTP server inside the process. Returning to the enabled app starts it again. A process failure is displayed and requires toggling the integration off and on; it does not trigger an endless restart loop. Force-stop terminates the service. Android can reclaim background processes.
 
-The server listens on loopback port 8770. A private, authenticated TV bridge uses loopback port 8771. Phone setup temporarily opens port 8772 on the local network and requires the pairing QR/link. It expires after ten minutes and closes when leaving the StreamGram activity, closing setup, disabling, or restarting. Existing StreamGram admin authentication and same-origin checks remain in force. Local setup uses HTTP; use a trusted local network.
+The server listens on loopback port 8770. A private, authenticated TV bridge uses loopback port 8771. Phone setup temporarily opens port 8772 on the local network and requires the pairing QR/link. Each pairing expires after ten minutes. The listener closes when leaving the settings panel, backgrounding the app or disabling the integration. Existing StreamGram admin authentication and same-origin checks remain in force. Local setup uses HTTP; use a trusted local network.
 
 Configuration, Telegram sessions, and the selected account live in Android's private app storage. Updates signed with the same key preserve them; uninstalling or clearing app data deletes them. Automatic Android backup is disabled. Runtime addon entries are excluded from persisted addon preferences and cloud addon/catalog sync. Saved-library sync strips local StreamGram source and artwork URLs while preserving the favorite’s metadata. Private loopback paths are redacted from Android HTTP/player logs; raw Node output is discarded.
 
@@ -56,6 +56,14 @@ The signing helper reuses `~/.config/nuvio-streamgram-tv-signing/release.jks` an
 For a configured local build, copy `streamgram.env.example` to ignored `streamgram.env.local`, fill in the three credential values, and set `STREAMGRAM_BUNDLE_CREDENTIALS=1` for **preparation, Gradle, and packaging**. Reprepare whenever changing variants. Telegram account session data is never a build input.
 
 Preparation downloads only checksum-verified archives. All runtime files, licenses, dependency inventory, and checksums are packaged as assets; no dependencies are downloaded at app runtime. Output APKs and build metadata are collected under `build/streamgram-tv/dist`.
+
+## Hourly release sync
+
+**Sync Nuvio TV and StreamGram releases** runs on `dev` at minute 17 of each hour (UTC). It checks published versions, including prereleases, from `NuvioMedia/NuvioTV` and `ohadhaviv92/streamgram`. Manual runs default to preview. Clear **preview** to apply updates.
+
+The watcher verifies the upstream tag and portable archive, merges Nuvio changes while retaining the fork workflows, and updates the pins and Android version together. It automatically resolves version-only conflicts. Other conflicts stop the run before pushing. Both updates produce one tagged commit and one configured release. A StreamGram-only update increments the Android beta revision or stable patch. An interrupted dispatch can be retried once on the next check.
+
+**Configured APKs are public.** Anyone with the APK can extract the Telegram and TMDB credentials. The workflow obtains these from GitHub Secrets. Never commit them or personal Telegram sessions.
 
 ## GitHub Actions and releases
 

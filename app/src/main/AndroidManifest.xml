@@ -55,7 +55,6 @@
             android:value="true" />
 
         <service android:name=".streamgram.StreamGramService" android:process=":streamgram" android:exported="false" android:stopWithTask="true" />
-        <activity android:name=".streamgram.StreamGramActivity" android:exported="false" android:label="StreamGram" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
