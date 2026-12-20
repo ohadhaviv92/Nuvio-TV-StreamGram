@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "streamgram": {
-    "version": "1.2.0",
-    "commit": "2f0a7cfa90fdd995e0412e517045ab0f45e0321f",
-    "url": "https://github.com/ohadhaviv92/streamgram/releases/download/v1.2.0/streamgram-v1.2.0-portable.tar.gz",
-    "sha256": "b560347f112e6a964954c28c7933efb5b5778f55f8b4b41203c726e6fa362858"
+    "version": "1.3.0",
+    "commit": "19c07f940729d876850d445d9ecdf9fba338dd0a",
+    "url": "https://github.com/ohadhaviv92/streamgram/releases/download/v1.3.0/streamgram-v1.3.0-portable.tar.gz",
+    "sha256": "135c325e1cc292590de71508571c152a3a3d3f202c5b117c11a35552467d0b4d"
   },
   "node": {
     "version": "24.20.0-0",
@@ -16,7 +16,10 @@
     }
   },
   "nuvio": {
-    "tag": "1.2.0-beta.8",
-    "commit": "e52632387e4f3895beaa46cecb34d7741fa301d8"
+    "tag": "1.2.0-beta.9",
+    "commit": "7a344a8fba3ab136e3afb1d7795bf1bfbf189de7"
+  },
+  "tvSync": {
+    "tag": "streamgram-tv-v1.2.0-beta.9"
   }
 }
