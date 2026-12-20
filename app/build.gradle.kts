@@ -183,7 +183,7 @@ android {
         buildConfigField("boolean", "STREAMGRAM_CONFIGURED", (env("STREAMGRAM_BUNDLE_CREDENTIALS") == "1").toString())
 
         // In-app updater (GitHub Releases)
-        buildConfigField("String", "GITHUB_OWNER", "\"StreamGram-Apps\"")
+        buildConfigField("String", "GITHUB_OWNER", "\"ohadhaviv92\"")
         buildConfigField("String", "GITHUB_REPO", "\"Nuvio-TV-StreamGram\"")
     }
 

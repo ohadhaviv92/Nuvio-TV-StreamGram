@@ -9,7 +9,7 @@ import secrets
 import subprocess
 
 ROOT=Path(__file__).resolve().parents[1]
-REPO='StreamGram-Apps/Nuvio-TV-StreamGram'
+REPO='ohadhaviv92/Nuvio-TV-StreamGram'
 
 def run():
     parser=argparse.ArgumentParser()

@@ -2,7 +2,7 @@
 
 Public GPL-3.0 fork of [NuvioTV](https://github.com/NuvioMedia/NuvioTV), based on `dev`.
 
-Repository: https://github.com/StreamGram-Apps/Nuvio-TV-StreamGram
+Repository: https://github.com/ohadhaviv92/Nuvio-TV-StreamGram
 
 ## Install and set up
 
