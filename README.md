@@ -3,8 +3,8 @@
 Android TV fork with bundled StreamGram, Telegram login on the TV, and phone setup through a temporary local QR link.
 
 - [Setup, builds, signing and release instructions](STREAMGRAM-TV.md)
-- [Build test APKs or create a release](https://github.com/ohadhaviv92/Nuvio-TV-StreamGram/actions/workflows/android-release.yml)
-- [Releases](https://github.com/ohadhaviv92/Nuvio-TV-StreamGram/releases)
+- [Build test APKs or create a release](https://github.com/StreamGram-Apps/Nuvio-TV-StreamGram/actions/workflows/android-release.yml)
+- [Releases](https://github.com/StreamGram-Apps/Nuvio-TV-StreamGram/releases)
 
 Based on NuvioMedia/NuvioTV `dev`. Original upstream documentation follows.
 
