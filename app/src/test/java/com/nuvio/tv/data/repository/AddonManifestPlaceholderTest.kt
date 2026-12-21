@@ -239,6 +239,7 @@ class AddonManifestPlaceholderTest {
             )
         }
         val preferences = mockk<AddonPreferences>()
+        every { preferences.streamGramPosition } returns flowOf(null)
         every { preferences.installedAddonUrls } returns flowOf(listOf(addonUrl))
         every { preferences.userSetNames } returns flowOf(emptyMap())
         every { preferences.addonEnabledStates } returns flowOf(emptyMap())
@@ -286,6 +287,7 @@ class AddonManifestPlaceholderTest {
             AddonManifestDto(id = "other-addon", name = "Other", version = "1.0.0")
         )
         val preferences = mockk<AddonPreferences>()
+        every { preferences.streamGramPosition } returns flowOf(null)
         every { preferences.installedAddonUrls } returns flowOf(listOf(addonUrl))
         every { preferences.userSetNames } returns flowOf(emptyMap())
         every { preferences.addonEnabledStates } returns flowOf(emptyMap())
@@ -335,6 +337,7 @@ class AddonManifestPlaceholderTest {
             )
         }
         val preferences = mockk<AddonPreferences>()
+        every { preferences.streamGramPosition } returns flowOf(null)
         every { preferences.installedAddonUrls } returns flowOf(listOf(disabledUrl, addonUrl))
         every { preferences.userSetNames } returns flowOf(emptyMap())
         every { preferences.addonEnabledStates } returns flowOf(mapOf(disabledUrl to false, addonUrl to true))
@@ -392,6 +395,7 @@ class AddonManifestPlaceholderTest {
         }
 
         val preferences = mockk<AddonPreferences>()
+        every { preferences.streamGramPosition } returns flowOf(null)
         every { preferences.installedAddonUrls } returns flowOf(listOf(addonUrl))
         every { preferences.userSetNames } returns userSetNames
         every { preferences.addonEnabledStates } returns flowOf(emptyMap())
