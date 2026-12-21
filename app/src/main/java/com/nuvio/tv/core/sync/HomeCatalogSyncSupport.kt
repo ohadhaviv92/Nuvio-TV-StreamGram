@@ -1,5 +1,6 @@
 package com.nuvio.tv.core.sync
 
+import com.nuvio.tv.streamgram.EMBEDDED_STREAMGRAM_ID
 import com.nuvio.tv.data.mediaserver.ServerCatalog
 import com.nuvio.tv.domain.model.catalogTypeKey
 import com.nuvio.tv.domain.model.catalogRowLegacyKey
@@ -35,10 +36,13 @@ internal fun homeCollectionKey(collectionId: String): String {
     return "collection_${collectionId}"
 }
 
-internal fun List<String>.withLocalServerKeys(local: List<String>): List<String> =
+internal fun isLocalCatalogKey(key: String): Boolean =
+    ServerCatalog.isServerKey(key) || key.startsWith("${EMBEDDED_STREAMGRAM_ID}_")
+
+internal fun List<String>.withLocalCatalogKeys(local: List<String>): List<String> =
     local.withIndex()
-        .filter { ServerCatalog.isServerKey(it.value) }
-        .fold(filterNot(ServerCatalog::isServerKey).toMutableList()) { keys, (index, key) ->
+        .filter { isLocalCatalogKey(it.value) }
+        .fold(filterNot(::isLocalCatalogKey).toMutableList()) { keys, (index, key) ->
             keys.apply { add(index.coerceAtMost(size), key) }
         }
 

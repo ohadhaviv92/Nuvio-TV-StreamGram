@@ -1,5 +1,6 @@
 package com.nuvio.tv.core.usenet
 
+import com.nuvio.tv.streamgram.localOrderKey
 import com.nuvio.tv.domain.model.Addon
 
 /**
@@ -39,5 +40,5 @@ internal object BuiltInUsenetOrder {
         return Move(combined.filterNotNull(), combined.subList(0, usenetAt).filterNotNull())
     }
 
-    private fun key(url: String) = url.trim().trimEnd('/').lowercase()
+    private fun key(url: String) = localOrderKey(url).trim().trimEnd('/').lowercase()
 }

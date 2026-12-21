@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.addon
 
+import com.nuvio.tv.streamgram.localOrderKey
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -294,8 +295,8 @@ class AddonManagerViewModel @Inject constructor(
         val draft = addonDraftOrder ?: return
         val baseline = addonMoveBaseline ?: return
         val draftUsenetIndex = draft.indexOf(BUILT_IN_USENET_KEY)
-        val addonsAbove = draft.take(draftUsenetIndex.coerceAtLeast(0))
-        val baselineAbove = baseline.take(baseline.indexOf(BUILT_IN_USENET_KEY).coerceAtLeast(0))
+        val addonsAbove = draft.take(draftUsenetIndex.coerceAtLeast(0)).map(::localOrderKey)
+        val baselineAbove = baseline.take(baseline.indexOf(BUILT_IN_USENET_KEY).coerceAtLeast(0)).map(::localOrderKey)
         val usenetMoved = draftUsenetIndex >= 0 && addonsAbove.toSet() != baselineAbove.toSet()
         val originalAddonsAbove = _uiState.value.builtInUsenet?.addonsAbove
         val usenetProfileId = if (usenetMoved) profileManager.activeProfileId.value else null

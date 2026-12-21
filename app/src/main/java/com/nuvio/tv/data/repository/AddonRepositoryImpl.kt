@@ -1,5 +1,7 @@
 package com.nuvio.tv.data.repository
 
+import com.nuvio.tv.streamgram.EMBEDDED_STREAMGRAM_ID
+import com.nuvio.tv.streamgram.withEmbeddedAddon
 import android.content.Context
 import com.nuvio.tv.streamgram.StreamGramLog as Log
 import com.google.gson.Gson
@@ -342,7 +344,7 @@ class AddonRepositoryImpl(
                 repeat(3) {
                     val result = safeApiCall(context) { api.getManifest(url) }
                     if (result is NetworkResult.Success) {
-                        emit(result.data.toDomain(url.removeSuffix("/manifest.json")))
+                        emit(result.data.toDomain(url.removeSuffix("/manifest.json")).copy(id = EMBEDDED_STREAMGRAM_ID))
                         return@flow
                     }
                     delay(1000)
@@ -353,8 +355,11 @@ class AddonRepositoryImpl(
         source.stateIn(syncScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, null)
     }
 
-    override fun getInstalledAddons(): Flow<List<Addon>> = combine(installedAddonsFlow, streamGramAddon) { installed, local ->
-        installed.filterNot { com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(it.baseUrl) } + listOfNotNull(local)
+    override fun getInstalledAddons(): Flow<List<Addon>> = combine(
+        installedAddonsFlow, streamGramAddon, preferences.streamGramPosition
+    ) { installed, local, position ->
+        val regular = installed.filterNot { com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(it.baseUrl) }
+        if (local == null) regular else regular.withEmbeddedAddon(local, position)
     }
 
     override suspend fun fetchAddon(baseUrl: String): NetworkResult<Addon> {
@@ -402,7 +407,7 @@ class AddonRepositoryImpl(
     }
 
     override suspend fun setAddonOrder(urls: List<String>) {
-        if (!preferences.setAddonOrder(urls.filterNot { com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(it) })) return
+        if (!preferences.setAddonOrder(urls)) return
         triggerRemoteSync()
     }
 
