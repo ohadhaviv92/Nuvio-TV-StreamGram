@@ -61,6 +61,12 @@ class Watcher(unittest.TestCase):
         with self.assertRaises(ValueError):
             watch.bump(config + config)
 
+    def test_bundled_version_is_replaced_on_each_update(self):
+        config = '    versionCode = 1088\n    versionName = "1.2.0-beta.9.sg.1.3.0"\n'
+        self.assertEqual(watch.bump(config)[1], "1.2.0-beta.10")
+        self.assertLess(watch.version_key("1.2.0-beta.9.sg.1.3.0"), watch.version_key("1.2.0-beta.10"))
+        self.assertEqual(watch.bump(config.replace("-beta.9", ""))[1], "1.2.1")
+
     def test_configured_manual_dispatch(self):
         with patch.object(watch, "run", self.mock_gh):
             watch.dispatch("streamgram-tv-v1.2.0-beta.9")
@@ -122,11 +128,12 @@ class Watcher(unittest.TestCase):
             self.assertEqual(git("diff"), "")
             watch.sync(True)
             fetch.assert_called_with(release(4))
-            tag = "streamgram-tv-v1.1.0-beta.10"
+            tag = "streamgram-tv-v1.1.0-beta.10.sg.1.4.0-beta.1"
             self.assertIn(tag, self.calls[-1])
             self.assertIn("bundle_credentials=true", self.calls[-1])
             self.assertEqual(git("rev-parse", "HEAD"), git("--git-dir=remote.git", "rev-parse", tag))
             self.assertIn("versionCode = 168", watch.CONFIG.read_text())
+            self.assertEqual(watch.version_values(watch.CONFIG.read_text())[1], tag.removeprefix("streamgram-tv-v"))
             self.assertEqual(watch.bump(watch.CONFIG.read_text())[1], "1.1.0-beta.11")
             self.assertEqual(json.loads(watch.PINS.read_text())["tvSync"]["tag"], tag)
             git("fetch", "-q", "--tags", "origin")

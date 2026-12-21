@@ -31,6 +31,17 @@ class VersionUtilsTest {
     }
 
     @Test
+    fun `StreamGram suffix preserves TV version order and channel`() {
+        val beta = "streamgram-tv-v1.2.0-beta.10.sg.1.3.0"
+        assertTrue(VersionUtils.isRemoteNewer(beta, "1.2.0-beta.9"))
+        assertTrue(VersionUtils.isPrerelease(beta))
+        assertTrue(VersionUtils.isRemoteNewer("1.2.0.sg.1.3.0", beta))
+        assertFalse(VersionUtils.isPrerelease("1.2.0.sg.1.3.0"))
+        assertFalse(VersionUtils.isRemoteNewer("1.2.0.sg.1.3.0", "1.2.0"))
+        assertFalse(VersionUtils.isRemoteNewer("1.3.0.sg.bad", "1.2.0"))
+    }
+
+    @Test
     fun `invalid remote version is not offered`() {
         assertFalse(VersionUtils.isRemoteNewer("latest", "1.0.0"))
     }

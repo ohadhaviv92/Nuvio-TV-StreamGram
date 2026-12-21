@@ -56,7 +56,11 @@ internal object VersionUtils {
     }
 
     fun parse(raw: String?): SemanticVersion? {
-        val match = versionPattern.matchEntire(normalize(raw)) ?: return null
+        // Every release increments the TV version. Keep the bundled version for display only.
+        val name = normalize(raw)
+        val tv = name.substringBefore(".sg.")
+        if (name != tv && !versionPattern.matches(name.substringAfter(".sg."))) return null
+        val match = versionPattern.matchEntire(tv) ?: return null
         return SemanticVersion(
             major = match.groupValues[1].toLongOrNull() ?: return null,
             minor = match.groupValues[2].toLongOrNull() ?: return null,

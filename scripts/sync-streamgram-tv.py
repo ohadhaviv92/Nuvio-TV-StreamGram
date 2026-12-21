@@ -60,8 +60,16 @@ def fetch_pin(release):
     return pin
 
 
+def tv_version(name):
+    base, marker, bundled = name.partition(".sg.")
+    if marker and not TAG.fullmatch("v" + bundled):
+        raise ValueError("Invalid StreamGram suffix")
+    return base
+
+
 def bump(config):
-    code, version = version_values(config)
+    code, name = version_values(config)
+    version = tv_version(name)
     match = re.fullmatch(r"(\d+\.\d+\.)(\d+)(-(?:alpha|beta|rc)\.)(\d+)", version)
     if match:
         new = "".join(match.groups()[:3]) + str(int(match[4]) + 1)
@@ -117,7 +125,7 @@ def version_values(config):
 
 
 def version_key(name):
-    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?", name)
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?", tv_version(name))
     if not match:
         raise ValueError(f"Unsupported TV version {name}")
     return (*map(int, match.groups()[:3]), ("alpha", "beta", "rc", None).index(match[4]), int(match[5] or 0))
@@ -183,6 +191,7 @@ def sync(apply):
         if version_key(upstream_version) > version_key(version_values(original)[1]):
             version = upstream_version
         pins["nuvio"] = {"tag": tag, "commit": commit}
+    version += ".sg." + pins["streamgram"]["version"]
     target = "streamgram-tv-v" + version
     print(f"Verified sources for {target}, Android versionCode {code}")
     if not apply:

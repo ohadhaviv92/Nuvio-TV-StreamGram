@@ -61,7 +61,7 @@ Preparation downloads only checksum-verified archives. All runtime files, licens
 
 **Sync Nuvio TV and StreamGram releases** runs on `dev` at minute 17 of each hour (UTC). It checks published versions, including prereleases, from `NuvioMedia/NuvioTV` and `ohadhaviv92/streamgram`. Manual runs default to preview. Clear **preview** to apply updates.
 
-The watcher verifies the upstream tag and portable archive, merges Nuvio changes while retaining the fork workflows, and updates the pins and Android version together. It automatically resolves version-only conflicts. Other conflicts stop the run before pushing. Both updates produce one tagged commit and one configured release. A StreamGram-only update increments the Android beta revision or stable patch. An interrupted dispatch can be retried once on the next check.
+The watcher verifies the upstream tag and portable archive, merges Nuvio changes while retaining the fork workflows, and updates the pins and Android version together. It automatically resolves version-only conflicts. Other conflicts stop the run before pushing. Both updates produce one tagged commit and one configured release. The Android version name, release tag and APK filenames include the pinned StreamGram version, for example `1.2.0-beta.10.sg.1.3.0`. The updater compares the TV version before `.sg.`. A StreamGram-only update increments the Android beta revision or stable patch. An interrupted dispatch can be retried once on the next check.
 
 **Configured APKs are public.** Anyone with the APK can extract the Telegram and TMDB credentials. The workflow obtains these from GitHub Secrets. Never commit them or personal Telegram sessions.
 
