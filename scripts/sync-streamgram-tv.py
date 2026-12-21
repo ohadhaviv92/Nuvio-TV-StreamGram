@@ -1,5 +1,8 @@
 """Watch published Nuvio TV releases and StreamGram archives. Only --apply may push or dispatch."""
 import argparse
+import contextlib
+from copy import deepcopy
+from streamgram_channels import prerelease, select, version_order
 import hashlib
 import json
 import re
@@ -24,12 +27,6 @@ def run(*args):
 
 def api(repo, path):
     return json.loads(run("gh", "api", f"repos/{repo}/{path}"))
-
-
-def latest(releases, prefix="v"):
-    return max((r for r in releases if not r["draft"] and r["published_at"]
-                and r["tag_name"].startswith(prefix) and TAG.fullmatch("v" + r["tag_name"].removeprefix(prefix))),
-               key=lambda r: (r["published_at"], r["id"]))
 
 
 def verify_archive(path, pin):
@@ -61,7 +58,7 @@ def fetch_pin(release):
 
 
 def tv_version(name):
-    base, marker, bundled = name.partition(".sg.")
+    base, marker, bundled = name.split("+sg.", 1)[0].partition(".sg.")
     if marker and not TAG.fullmatch("v" + bundled):
         raise ValueError("Invalid StreamGram suffix")
     return base
@@ -90,32 +87,32 @@ def dispatch(tag):
 def resume(tag):
     # Successful releases outlive workflow history. Never rebuild a published tag.
     published = json.loads(run("gh", "release", "list", "--repo", FORK,
-                               "--limit", "100", "--json", "tagName"))
-    if any(r["tagName"] == tag for r in published):
-        print(f"{tag} already released")
-        return
+                               "--limit", "100", "--json", "tagName,isDraft"))
+    if any(r["tagName"] == tag and not r.get("isDraft") for r in published):
+        return True
     sha = run("git", "rev-parse", f"refs/tags/{tag}^{{commit}}")
     runs = api(FORK, f"actions/workflows/{WORKFLOW}/runs?head_sha={sha}&event=workflow_dispatch")
     attempts = [r for r in runs["workflow_runs"] if r["head_branch"] in (None, tag, BRANCH)]
-    if any(r["status"] != "completed" or r["conclusion"] == "success" for r in attempts):
-        print(f"{tag} already running or completed")
+    if any(r["status"] != "completed" for r in attempts):
+        print(f"{tag} already running")
     elif len(attempts) >= 2:
         raise RuntimeError(f"Automatic retry exhausted. Inspect APK build for {tag} and rerun manually.")
     else:
         dispatch(tag)
 
 
-def newer(repo, current):
+def releases(repo):
     pages = json.loads(run("gh", "api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100"))
-    releases = [r for page in pages for r in page]
-    release = latest(releases, "v" if repo == UPSTREAM else "")
-    print(f"{repo}: pinned {current}, newest published {release['tag_name']}")
-    if release["tag_name"] == current:
-        return None
-    previous = next(r for r in releases if r["tag_name"] == current)
-    if (release["published_at"], release["id"]) <= (previous["published_at"], previous["id"]):
-        raise ValueError("Refusing to roll back the current pin")
-    return release
+    return [r for page in pages for r in page]
+
+
+def channels(tv, sg):
+    choices = {}
+    for stable in (True, False):
+        t, g = select(tv, "", stable), select(sg, "v", stable)
+        if t and g:
+            choices["beta" if prerelease(t) or prerelease(g) else "stable"] = (t, g)
+    return choices
 
 
 def version_values(config):
@@ -125,10 +122,7 @@ def version_values(config):
 
 
 def version_key(name):
-    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?", tv_version(name))
-    if not match:
-        raise ValueError(f"Unsupported TV version {name}")
-    return (*map(int, match.groups()[:3]), ("alpha", "beta", "rc", None).index(match[4]), int(match[5] or 0))
+    return version_order(tv_version(name))
 
 
 def set_version(config, code, name):
@@ -160,56 +154,179 @@ def merge_nuvio(commit, original):
     run("git", "restore", "--source=HEAD", "--staged", "--worktree", "--", ".github/workflows")
 
 
+BOOTSTRAP = "4cb3e3492a1e17a911702e74926bedecd593edea"  # Nuvio 1.1.1
+BOT = ("git", "-c", "user.name=github-actions[bot]", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com")
+
+
+def stable_tree(directory, commit, previous):
+    # A separate checkout keeps dev's newer Nuvio beta out of the stable APK.
+    def git(*args):
+        return run(*BOT, "-C", str(directory), *args)
+
+    if not previous:
+        if commit != BOOTSTRAP:
+            raise ValueError("No reviewed stable base for this Nuvio revision")
+        git("apply", "--index", str(Path("streamgram/nuvio-1.1.1.patch").resolve()))
+    # Share the fork's integration, updater and trusted build workflows across both trees.
+    shared = [".github/workflows", ".gitignore", "streamgram", "STREAMGRAM-TV.md", "scripts/*streamgram*",
+              "scripts/test-tv-gateway.cjs", "app/src/*/java/com/nuvio/tv/streamgram/*.kt",
+              "app/src/main/cpp/streamgram", "app/src/main/res/values*/streamgram.xml",
+              "app/src/main/java/com/nuvio/tv/ui/screens/settings/StreamGramSettingsScreen.kt",
+              "app/src/*/java/com/nuvio/tv/updater/StreamGramUpdaterTest.kt"]
+    for name in ("AbiSelector", "UpdateDownloadStore", "UpdateRepository", "ReleaseSelector",
+                 "VersionUtils", "VersionUtilsTest", "ReleaseSelectorTest"):
+        shared.append(f"app/src/*/java/com/nuvio/tv/updater/{name}.kt")
+    git("restore", "--source=dev", "--staged", "--worktree", "--", *shared)
+    for source in (directory / "app/src").glob("*/java/**/*.kt"):
+        text = source.read_text()
+        if "import android.util.Log\n" in text:
+            source.write_text(text.replace("import android.util.Log\n",
+                                           "import com.nuvio.tv.streamgram.StreamGramLog as Log\n"))
+
+
+def snapshot(tag):
+    return json.loads(run("git", "show", f"refs/tags/{tag}:{PINS}"))
+
+
+def same_sources(pins, pair):
+    tv, sg = pair
+    return (pins["nuvio"]["tag"] == tv["tag_name"] and
+            "v" + pins["streamgram"]["version"] == sg["tag_name"])
+
+
+def next_version(channel, upstream, last):
+    base = upstream.split("-")[0]
+    if channel == "beta" and "-" not in upstream:
+        # A StreamGram-only preview must also look like a beta to older clients.
+        major, minor, patch = base.split(".")
+        upstream = f"{major}.{minor}.{int(patch)+1}-beta.1"
+    if not last or version_key(upstream) > version_key(last):
+        return upstream
+    major, minor, patch = tv_version(last).split("-")[0].split(".")
+    if channel == "stable":
+        return f"{major}.{minor}.{int(patch)+1}"
+    # A TV-only candidate keeps its upstream beta number until the next sync.
+    previous = re.sub(r"\.rc\.\d+$", "", tv_version(last))
+    suffix = re.search(r"-(alpha|beta|rc)\.(\d+)$", previous)
+    if suffix:
+        return f"{major}.{minor}.{patch}-{suffix[1]}.{int(suffix[2])+1}"
+    return f"{major}.{minor}.{int(patch)+1}-beta.1"
+
+
 def sync(apply):
     pins = json.loads(PINS.read_text())
-    sg = newer(UPSTREAM, "v" + pins["streamgram"]["version"])
-    tv = newer(NUVIO, pins["nuvio"]["tag"])
-    if not sg and not tv:
-        if not apply:
-            release = api(UPSTREAM, "releases/tags/v" + pins["streamgram"]["version"])
-            if fetch_pin(release) != pins["streamgram"]:
-                raise ValueError("Published archive differs from the current pin")
-        elif pins.get("tvSync"):
-            resume(pins["tvSync"]["tag"])
-        return
-    if sg:
-        pins["streamgram"] = fetch_pin(sg)
+    state = pins.get("tvSync", {})
     original = CONFIG.read_text()
-    bumped, version = bump(original)
-    code, _ = version_values(bumped)
-    if tv:
-        tag = tv["tag_name"]
-        commit = api(NUVIO, f"commits/{tag}")["sha"]
-        run("git", "fetch", "--no-tags", f"https://github.com/{NUVIO}.git", f"refs/tags/{tag}")
-        if run("git", "rev-parse", "FETCH_HEAD^{commit}") != commit:
-            raise ValueError("Nuvio tag changed during fetch")
-        run("git", "merge-base", "--is-ancestor", pins["nuvio"]["commit"], commit)
-        upstream_code, upstream_version = version_values(run("git", "show", f"{commit}:{CONFIG}"))
-        if upstream_version != tag.removeprefix("v"):
-            raise ValueError("Nuvio version does not match release tag")
-        code = max(code, upstream_code)
-        if version_key(upstream_version) > version_key(version_values(original)[1]):
-            version = upstream_version
-        pins["nuvio"] = {"tag": tag, "commit": commit}
-    version += ".sg." + pins["streamgram"]["version"]
+    code, current = version_values(original)
+    pairs = channels(releases(NUVIO), releases(UPSTREAM))
+    if not pairs:
+        raise ValueError("No published source pair")
+    for name, (tv, sg) in pairs.items():
+        print(f"{name} sources: Nuvio {tv['tag_name']}, StreamGram {sg['tag_name']}")
+    if apply and state.get("tag") and not resume(state["tag"]):
+        return
+    stable_tag = state.get("stableTag")
+    stable = snapshot(stable_tag) if stable_tag else None
+    # Publish at most one version per tick. A newer stable build needs a fresh
+    # beta build too, since Android will reject a lower versionCode.
+    for channel, pair in pairs.items():
+        previous = stable if channel == "stable" else pins
+        if previous and same_sources(previous, pair) and (
+            channel == "stable" or state.get("channel", "beta") == "beta"
+        ):
+            continue
+        break
+    else:
+        print("Both channels are current")
+        return
+    tv, sg = pair
+    tag = tv["tag_name"]
+    separate = channel == "stable" and version_order(tag) < version_order(pins["nuvio"]["tag"])
+    if previous:
+        if version_order(tag) < version_order(previous["nuvio"]["tag"]) or (
+                version_order(sg["tag_name"][1:]) < version_order(previous["streamgram"]["version"])):
+            raise ValueError("Refusing to roll back a source pin")
+    target_pins = deepcopy(pins)
+    target_pins["streamgram"] = fetch_pin(sg)
+    if previous:
+        old = previous["streamgram"]
+        if old["version"] == sg["tag_name"][1:] and any(
+            old[k] != target_pins["streamgram"][k] for k in ("commit", "sha256")
+        ):
+            raise ValueError("Pinned StreamGram release changed")
+    if tag == pins["nuvio"]["tag"]:
+        commit = pins["nuvio"]["commit"]
+    else:
+        commit = verify_nuvio(tag)
+    if previous and previous["nuvio"]["tag"] == tag and previous["nuvio"]["commit"] != commit:
+        raise ValueError("Pinned Nuvio tag changed")
+    upstream_code, upstream_version = version_values(run("git", "show", f"{commit}:{CONFIG}"))
+    if upstream_version != tag:
+        raise ValueError("Nuvio version does not match release tag")
+    target_pins["nuvio"] = {"tag": tag, "commit": commit}
+    for key, release in (("nuvio", tv), ("streamgram", sg)):
+        target_pins[key]["prerelease"] = prerelease(release)
+    code = max(code, state.get("code", 0), upstream_code - 1) + 1
+    last = stable_tag.removeprefix("streamgram-tv-v") if stable_tag else None
+    version = next_version(channel, tag, last if channel == "stable" else current)
+    version += f"+sg.{target_pins['streamgram']['version']}.build.{code}"
     target = "streamgram-tv-v" + version
-    print(f"Verified sources for {target}, Android versionCode {code}")
+    state = {"tag": target, "channel": channel, "code": code}
+    if channel == "stable" or stable_tag:
+        state["stableTag"] = target if channel == "stable" else stable_tag
+    target_pins["tvSync"] = state
+    print(f"{channel}: Nuvio {tag}, StreamGram {sg['tag_name']} -> {target}")
     if not apply:
         print("Preview only. No changes.")
         return
+    publish_plan(pins, target_pins, separate, stable, stable_tag, original, version)
+
+
+def verify_nuvio(tag):
+    commit = api(NUVIO, f"commits/{tag}")["sha"]
+    run("git", "fetch", "--no-tags", f"https://github.com/{NUVIO}.git", f"refs/tags/{tag}")
+    if run("git", "rev-parse", "FETCH_HEAD^{commit}") != commit:
+        raise ValueError("Nuvio tag changed during fetch")
+    return commit
+
+
+def publish_plan(pins, target_pins, separate, stable, stable_tag, original, version):
+    state = target_pins["tvSync"]
+    target, code, channel = state["tag"], state["code"], state["channel"]
+    commit = target_pins["nuvio"]["commit"]
     if run("git", "status", "--porcelain", "--untracked-files=no") or run("git", "branch", "--show-current") != BRANCH:
         raise ValueError("Expected a clean checkout of dev")
-    if tv:
-        merge_nuvio(commit, original)
-    pins["tvSync"] = {"tag": target}
+    message = f"Sync {channel} TV {version}"
+    if separate:
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "stable"
+            run("git", "worktree", "add", "--detach", str(directory), stable_tag or commit)
+            try:
+                if stable and stable["nuvio"]["commit"] != commit:
+                    run("git", "merge-base", "--is-ancestor", stable["nuvio"]["commit"], commit)
+                    with contextlib.chdir(directory):
+                        merge_nuvio(commit, CONFIG.read_text())
+                stable_tree(directory, commit, stable_tag)
+                (directory / PINS).write_text(json.dumps(target_pins, indent=2) + "\n")
+                config = directory / CONFIG
+                config.write_text(set_version(config.read_text(), code, version))
+                run(*BOT, "-C", str(directory), "commit", "-am", message)
+                revision = run("git", "-C", str(directory), "rev-parse", "HEAD")
+            finally:
+                run("git", "worktree", "remove", "--force", str(directory))
+        pins["tvSync"] = state
+    else:
+        if pins["nuvio"]["commit"] != commit:
+            run("git", "merge-base", "--is-ancestor", pins["nuvio"]["commit"], commit)
+            merge_nuvio(commit, original)
+        pins = target_pins
+        CONFIG.write_text(set_version(CONFIG.read_text(), code, version))
+        revision = "HEAD"
     PINS.write_text(json.dumps(pins, indent=2) + "\n")
-    CONFIG.write_text(set_version(CONFIG.read_text(), code, version))
     run("git", "add", "--", str(PINS), str(CONFIG))
     run("git", "diff", "--cached", "--check")
-    run("git", "-c", "user.name=github-actions[bot]",
-        "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
-        "commit", "-m", f"Sync Nuvio {pins['nuvio']['tag']} and StreamGram {pins['streamgram']['version']} for TV {version}")
-    run("git", "push", "--atomic", "origin", f"HEAD:refs/heads/{BRANCH}", f"HEAD:refs/tags/{target}")
+    run(*BOT, "commit", "-m", message)
+    run("git", "push", "--atomic", "origin", f"HEAD:refs/heads/{BRANCH}", f"{revision}:refs/tags/{target}")
     dispatch(target)
 
 

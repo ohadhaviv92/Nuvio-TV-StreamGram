@@ -44,7 +44,7 @@ python3 scripts/configure-streamgram-tv.py
 # Adjust sdk.dir in local.properties for your Android SDK.
 python3 scripts/prepare-streamgram-tv.py
 python3 native/usenet/scripts/fetch_prebuilts.py
-node --test scripts/test-tv-gateway.cjs
+node --test scripts/test-tv-gateway.cjs scripts/test-streamgram-live.cjs
 python3 scripts/test-streamgram-tv.py
 python3 scripts/smoke-streamgram-tv.py
 ./gradlew :app:testFullReleaseUnitTest --tests 'com.nuvio.tv.streamgram.*' --tests 'com.nuvio.tv.updater.*' :app:assembleFullRelease
@@ -61,7 +61,15 @@ Preparation downloads only checksum-verified archives. All runtime files, licens
 
 **Sync Nuvio TV and StreamGram releases** runs on `dev` at minute 17 of each hour (UTC). It checks published versions, including prereleases, from `NuvioMedia/NuvioTV` and `ohadhaviv92/streamgram`. Manual runs default to preview. Clear **preview** to apply updates.
 
-The watcher verifies the upstream tag and portable archive, merges Nuvio changes while retaining the fork workflows, and updates the pins and Android version together. It automatically resolves version-only conflicts. Other conflicts stop the run before pushing. Both updates produce one tagged commit and one configured release. The Android version name, release tag and APK filenames include the pinned StreamGram version, for example `1.2.0-beta.10.sg.1.3.0`. The updater compares the TV version before `.sg.`. A StreamGram-only update increments the Android beta revision or stable patch. An interrupted dispatch can be retried once on the next check.
+In **Settings → About → Update channel**, Stable receives releases built from two stable sources. Beta also includes previews. The watcher selects the highest semantic version of each source independently. A GitHub prerelease flag, a prerelease suffix, or an alpha, beta, RC or preview label in either release title disqualifies that pair from Stable. When both selections match, one stable release serves both channels.
+
+When Nuvio on dev is ahead of Stable, the watcher builds Stable in an isolated Git worktree from the previous stable tag. The first such build uses the reviewed StreamGram integration patch for Nuvio 1.1.1. Shared StreamGram code, updater and workflows come from dev. Other Nuvio changes merge only into the matching source tree. Conflicts outside version fields stop the run. The stable tag records the actual source pins. The dev branch keeps its own source pins and records the last dispatched tag, global code and stable tag in `tvSync`.
+
+Each hourly run dispatches at most one configured build, with Stable first. The next run checks publication before issuing a higher Android versionCode. An interrupted build gets one automatic retry. A new stable build also triggers a fresh beta build on the next run if a preview pair exists, so switching to Beta never requires installing a lower code.
+
+A TV-only release candidate adds `.rc.1` to the TV prerelease number before the build metadata, as in `1.2.0-beta.9.rc.1+sg.1.3.0.build.1089`. The Nuvio and StreamGram source pins stay unchanged.
+
+For example, `1.2.0-beta.10+sg.1.3.0.build.1090` identifies the TV revision, bundled StreamGram version and Android versionCode. The APK filename uses `.sg.` in place of `+sg.`. Clients compare the global build numbers when both are present and use TV semantic versions for older releases. A channel change only offers a newer build. It never forces a downgrade.
 
 **Configured APKs are public.** Anyone with the APK can extract the Telegram and TMDB credentials. The workflow obtains these from GitHub Secrets. Never commit them or personal Telegram sessions.
 

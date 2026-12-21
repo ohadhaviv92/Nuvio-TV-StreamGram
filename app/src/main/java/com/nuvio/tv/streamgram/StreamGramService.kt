@@ -7,6 +7,7 @@ import android.os.IBinder
 import android.os.Process
 import org.json.JSONObject
 import java.io.File
+import java.security.DigestOutputStream
 import java.security.MessageDigest
 
 /** Native Node is initialized once in this disposable, non-exported process. */
@@ -24,18 +25,23 @@ class StreamGramService : Service() {
                     resources.deleteRecursively()
                     resources.mkdirs()
                     val hashes = JSONObject(inventory)
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    val buffer = ByteArray(65536)
                     for (name in hashes.keys()) {
                         val output = File(resources, name)
                         require(output.canonicalPath.startsWith(resources.canonicalPath + "/"))
                         output.parentFile?.mkdirs()
-                        assets.open("streamgram/$name").use { input -> output.outputStream().use { input.copyTo(it) } }
-                        val actual = output.inputStream().use { input ->
-                            val digest = MessageDigest.getInstance("SHA-256")
-                            val buffer = ByteArray(65536)
-                            while (true) { val n = input.read(buffer); if (n < 0) break; digest.update(buffer, 0, n) }
-                            digest.digest().joinToString("") { "%02x".format(it) }
+                        assets.open("streamgram/$name").use { input ->
+                            DigestOutputStream(output.outputStream(), digest).use { out ->
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    out.write(buffer, 0, count)
+                                }
+                            }
                         }
-                        require(actual == hashes.getString(name))
+                        // digest() resets the hash for the next asset.
+                        require(hex(digest.digest()) == hashes.getString(name))
                     }
                     File(resources, ".prepared").writeText(identity)
                 }
@@ -58,5 +64,12 @@ class StreamGramService : Service() {
         Process.killProcess(Process.myPid())
         return false
     }
-    private fun sha(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    private fun sha(bytes: ByteArray) = hex(MessageDigest.getInstance("SHA-256").digest(bytes))
+    private fun hex(bytes: ByteArray): String = buildString(bytes.size * 2) {
+        val digits = "0123456789abcdef"
+        for (byte in bytes) {
+            append(digits[(byte.toInt() and 0xff) ushr 4])
+            append(digits[byte.toInt() and 15])
+        }
+    }
 }

@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import tarfile
 import urllib.request
 import zipfile
@@ -58,6 +59,9 @@ def prepare():
     for key in ('version', 'commit'):
         if metadata[key] != versions['streamgram'][key]:
             raise ValueError('StreamGram provenance mismatch')
+    # Apply before hashing assets. Fail the build if the pinned receiver changes incompatibly.
+    subprocess.run(['patch', '-p1', '-F0', '-f', '-i', str(ROOT / 'streamgram/tv-live.patch')],
+                   cwd=app, check=True)
     web = app / 'public/js'
     shutil.copyfile(ROOT / 'streamgram/tv-embedded.js', web / 'embedded.js')
     # The same phone scans the pairing QR and receives the Telegram code.

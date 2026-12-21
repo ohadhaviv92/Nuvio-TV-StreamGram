@@ -75,14 +75,17 @@ jobs:
         run: python3 scripts/prepare-streamgram-tv.py
       - name: Check gateway and credential policy
         run: |
-          node --test scripts/test-tv-gateway.cjs
+          node --test scripts/test-tv-gateway.cjs scripts/test-streamgram-live.cjs
           python3 scripts/test-streamgram-tv.py
           python3 scripts/smoke-streamgram-tv.py
       - name: Prepare upstream native dependencies
         run: |
           sdkmanager 'ndk;29.0.14206865' 'cmake;3.22.1'
-          python3 native/usenet/scripts/fetch_prebuilts.py
-          python3 native/usenet/scripts/check_prebuilts.py
+          # Nuvio 1.1.1 predates the Usenet module.
+          if [[ -d native/usenet ]]; then
+            python3 native/usenet/scripts/fetch_prebuilts.py
+            python3 native/usenet/scripts/check_prebuilts.py
+          fi
       - name: Test and build signed APKs
         run: ./gradlew :app:testFullReleaseUnitTest --tests 'com.nuvio.tv.streamgram.*' --tests 'com.nuvio.tv.updater.*' --tests 'com.nuvio.tv.data.repository.AddonManifestPlaceholderTest' :app:assembleFullRelease :app:assembleFullReleaseAndroidTest --console=plain --stacktrace
       - name: Verify packaged resources and signatures

@@ -1,0 +1,54 @@
+--- a/dist/modules/stream/live.service.js
++++ b/dist/modules/stream/live.service.js
+@@ -417,6 +417,7 @@
+             let needsKeyframe = true;
+             let lastProgress = Date.now();
+             let resyncs = 0;
++            let badParts = 0;
+             const pending = new Map();
+             const quality = this.defaults?.get("live.videoQuality") ?? 2;
+             let measuredParts = 0;
+@@ -501,7 +502,25 @@
+                         measuredParts = downloadMs = maxDownloadMs = downloadedBytes = 0;
+                     }
+                     stage = "remux";
+-                    const remuxed = (0, live_remux_1.remuxLivePart)(Buffer.from(part.bytes), sequence);
++                    let remuxed;
++                    try {
++                        remuxed = (0, live_remux_1.remuxLivePart)(Buffer.from(part.bytes), sequence);
++                    }
++                    catch (error) {
++                        if (!(error instanceof live_remux_1.UnsupportedLiveMediaError))
++                            throw error;
++                        // A malformed second is not proof that this call is unsupported.
++                        // Keep the advertised segments and resume at a new random access point.
++                        if (++badParts > 3)
++                            throw new Error("Repeated invalid live parts");
++                        if (!needsKeyframe)
++                            epoch++;
++                        needsKeyframe = true;
++                        signature = "";
++                        timeMs += 1000;
++                        nextChunkAt += 1000;
++                        continue;
++                    }
+                     if (signature && remuxed.signature !== signature) {
+                         logger_1.logger.warn({ sequence }, "Telegram live decoder configuration changed");
+                         epoch++;
+@@ -513,6 +532,7 @@
+                     if (needsKeyframe && !remuxed.startsWithKeyframe)
+                         continue;
+                     needsKeyframe = false;
++                    badParts = 0;
+                     session.inits.set(epoch, remuxed.init);
+                     session.segments.push({ sequence: sequence++, epoch, media: remuxed.media });
+                     session.timeline.sequence = sequence;
+@@ -533,7 +553,7 @@
+                     resyncs = 0;
+                 }
+                 catch (error) {
+-                    if (abort.signal.aborted || error instanceof live_remux_1.UnsupportedLiveMediaError)
++                    if (abort.signal.aborted || badParts > 3 || error instanceof live_remux_1.UnsupportedLiveMediaError)
+                         throw error;
+                     // Drain the bounded, timeout-protected batch before retrying so an
+                     // early failure cannot multiply outstanding transport requests.

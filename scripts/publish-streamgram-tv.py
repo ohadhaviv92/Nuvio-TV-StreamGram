@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Publish verified assets without moving tags or silently publishing drafts."""
 import argparse
+from streamgram_channels import validate_channel
 import json
 import os
 from pathlib import Path
@@ -21,6 +22,7 @@ def publish(mode):
     info=json.loads((dist/f'build-info{suffix}.json').read_text())
     if info['commit']!=commit:raise ValueError('Build source mismatch')
     tag=info['tag']
+    beta=validate_channel(info)
     # Existing tags must always resolve to this exact source commit.
     ref=gh('api',f'repos/{repository}/git/ref/tags/{tag}',check=False)
     if ref.returncode==0:
@@ -30,6 +32,7 @@ def publish(mode):
     existing=gh('api',f'repos/{repository}/releases/tags/{tag}',check=False)
     if existing.returncode==0:
         release=json.loads(existing.stdout)
+        if release['prerelease'] != beta:raise ValueError('Existing release channel differs')
         if release['draft']!=(mode=='draft'):raise ValueError('Existing release visibility differs; change it explicitly in GitHub')
         gh('release','upload',tag,*map(str,sorted(dist.iterdir())),'--clobber','--repo',repository)
         print('Uploaded matching-source release assets.')
@@ -47,7 +50,8 @@ def publish(mode):
         f.write(notes);f.flush()
         args=['release','create',tag,'--repo',repository,'--target',commit,'--title','Nuvio StreamGram TV '+info['version'],'--notes-file',f.name]
         if mode=='draft':args+=['--draft']
-        if '-' in info['version']:args+=['--prerelease']
+        if beta:args+=['--prerelease']
+        elif mode=='publish':args+=['--latest']
         gh(*args,*map(str,sorted(dist.iterdir())))
     print('Created '+mode+' release.')
 

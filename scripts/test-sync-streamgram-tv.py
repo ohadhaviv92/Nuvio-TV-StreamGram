@@ -1,5 +1,6 @@
 """Offline tests for the TV release watcher. Never use GitHub credentials."""
 import hashlib
+from streamgram_channels import validate_channel
 import importlib.util
 import io
 import json
@@ -47,6 +48,33 @@ class Watcher(unittest.TestCase):
             return ""
         return subprocess.check_output(args, text=True).strip()
 
+    def test_channels(self):
+        stable = dict(release(1), tag_name="1.0.0", prerelease=False)
+        final = dict(stable, tag_name="v1.2.0")
+        tv_beta = dict(stable, tag_name="1.1.0-beta.1")
+        sg_beta = dict(final, tag_name="v1.3.0-beta.1")
+        for tv in (stable, tv_beta):
+            for sg in (final, sg_beta):
+                pairs = watch.channels([stable, tv], [final, sg])
+                self.assertEqual(pairs["stable"], (stable, final))
+                if tv != stable or sg != final:
+                    self.assertEqual(pairs["beta"], (tv, sg))
+                else:
+                    self.assertNotIn("beta", pairs)
+        for metadata in ({"prerelease": True}, {"name": "Preview 1.4.0"}):
+            other = dict(final, tag_name="v1.4.0", **metadata)
+            self.assertEqual(watch.channels([stable], [final, other])["stable"], (stable, final))
+        self.assertEqual(watch.next_version("beta", "1.2.0", "1.2.0"), "1.2.1-beta.1")
+
+    def test_publisher_fails_closed(self):
+        info = dict(tag="test", version="1.2.0+sg.1.3.0.build.101", versionCode=101,
+                    pins=dict(streamgram=dict(version="1.3.0"), nuvio=dict(tag="1.2.0"),
+                              tvSync=dict(tag="test", channel="stable")))
+        self.assertFalse(validate_channel(info))
+        info["pins"]["streamgram"]["prerelease"] = True
+        with self.assertRaises(ValueError):
+            validate_channel(info)
+
     def test_current(self):
         self.releases = [release(2)]
         with patch.object(watch, "run", self.mock_gh):
@@ -67,11 +95,44 @@ class Watcher(unittest.TestCase):
         self.assertLess(watch.version_key("1.2.0-beta.9.sg.1.3.0"), watch.version_key("1.2.0-beta.10"))
         self.assertEqual(watch.bump(config.replace("-beta.9", ""))[1], "1.2.1")
 
+    def test_fork_candidate_preserves_upstream_beta_sequence(self):
+        candidate = "1.2.0-beta.9.rc.1+sg.1.3.0.build.1089"
+        self.assertGreater(watch.version_key(candidate), watch.version_key("1.2.0-beta.9"))
+        for upstream in ("1.2.0-beta.9", "1.2.0-beta.10"):
+            self.assertEqual(watch.next_version("beta", upstream, candidate), "1.2.0-beta.10")
+
     def test_configured_manual_dispatch(self):
         with patch.object(watch, "run", self.mock_gh):
             watch.dispatch("streamgram-tv-v1.2.0-beta.9")
         self.assertIn("bundle_credentials=true", self.calls[-1])
         self.assertIn("mode=publish", self.calls[-1])
+
+    def test_stable_can_advance_while_nuvio_beta_is_unchanged(self):
+        tv = dict(release(1), tag_name="1.1.0-beta.9")
+        final = dict(tv, tag_name="1.0.0", prerelease=False)
+        sg = dict(release(3), tag_name="v1.3.0", prerelease=False)
+        source = dict(version="1.3.0", commit="c" * 40, sha256="a" * 64)
+        old = dict(nuvio=dict(tag="1.0.0", commit="stable"), streamgram=dict(version="1.2.0"))
+        pins = json.loads(watch.PINS.read_text())
+        pins["nuvio"]["commit"] = "beta"
+        pins["tvSync"] = dict(stableTag="streamgram-tv-v1.0.0", code=170, channel="beta")
+        watch.PINS.write_text(json.dumps(pins))
+        def config(*args):
+            self.assertEqual(args[:2], ("git", "show"))
+            return 'versionCode = 150\nversionName = "1.0.0"'
+        with patch.object(watch, "releases", side_effect=[[tv, final], [sg]]), \
+             patch.object(watch, "snapshot", return_value=old), \
+             patch.object(watch, "verify_nuvio", return_value="stable"), \
+             patch.object(watch, "fetch_pin", return_value=source), \
+             patch.object(watch, "run", side_effect=config), \
+             patch.object(watch, "publish_plan") as publish:
+            watch.sync(True)
+        dev, stable, separate, *_ = publish.call_args.args
+        self.assertTrue(separate)
+        self.assertEqual(dev["nuvio"]["commit"], "beta")
+        self.assertEqual(stable["nuvio"]["commit"], "stable")
+        self.assertEqual(stable["tvSync"]["tag"], "streamgram-tv-v1.0.1+sg.1.3.0.build.171")
+        self.assertEqual(stable["tvSync"]["channel"], "stable")
 
     def test_archive(self):
         path = Path("server.tar.gz")
@@ -121,14 +182,19 @@ class Watcher(unittest.TestCase):
         git("init", "-q", "--bare", "remote.git")
         git("remote", "add", "origin", "remote.git")
         git("add", "app", "streamgram")
+        git("-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "-qm", "upstream")
+        pins = json.loads(watch.PINS.read_text())
+        pins["nuvio"]["commit"] = git("rev-parse", "HEAD")
+        watch.PINS.write_text(json.dumps(pins))
+        git("add", "streamgram")
         git("-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "-qm", "start")
-        pin = {"version": "1.4.0-beta.1"}
+        pin = {"version": "1.4.0-beta.1", "commit":"a" * 40, "sha256":"b" * 64}
         with patch.object(watch, "run", self.mock_gh), patch.object(watch, "fetch_pin", return_value=pin) as fetch:
             watch.sync(False)
             self.assertEqual(git("diff"), "")
             watch.sync(True)
             fetch.assert_called_with(release(4))
-            tag = "streamgram-tv-v1.1.0-beta.10.sg.1.4.0-beta.1"
+            tag = "streamgram-tv-v1.1.0-beta.10+sg.1.4.0-beta.1.build.168"
             self.assertIn(tag, self.calls[-1])
             self.assertIn("bundle_credentials=true", self.calls[-1])
             self.assertEqual(git("rev-parse", "HEAD"), git("--git-dir=remote.git", "rev-parse", tag))
@@ -144,7 +210,7 @@ class Watcher(unittest.TestCase):
                 attempt["status"] = "in_progress"
                 watch.sync(True)
                 self.assertEqual(self.calls[-1][1], "release")
-            self.assertEqual(git("rev-list", "--count", "HEAD"), "2")
+            self.assertEqual(git("rev-list", "--count", "HEAD"), "3")
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       preview:
-        description: Verify the latest archive without committing or building
+        description: Preview both channels and verify the next source pair without publishing
         type: boolean
         default: true
 
@@ -33,7 +33,7 @@ jobs:
           python-version: '3.12'
       - name: Test release selection and version updates
         run: python3 scripts/test-sync-streamgram-tv.py
-      - name: Check both sources and dispatch configured APK release
+      - name: Select Stable and Beta sources and dispatch the next configured APK
         env:
           GH_TOKEN: ${{ github.token }}
           PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.preview }}

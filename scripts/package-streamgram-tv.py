@@ -67,6 +67,7 @@ def certificate_fingerprint(output):
 
 def main():
     version,code=metadata()
+    filename_version=version.replace('+sg.', '.sg.')
     configured=os.environ.get('STREAMGRAM_BUNDLE_CREDENTIALS')=='1'
     suffix='-configured' if configured else ''
     out=ROOT/'build/streamgram-tv/dist'
@@ -82,7 +83,7 @@ def main():
         output=subprocess.check_output([str(apksigner),'verify','--verbose','--print-certs',str(apk)],text=True)
         certificate=certificate_fingerprint(output)
         certificates.add(certificate)
-        shutil.copyfile(apk,out/f'Nuvio-StreamGram-TV-{version}-{abi}{suffix}.apk')
+        shutil.copyfile(apk,out/f'Nuvio-StreamGram-TV-{filename_version}-{abi}{suffix}.apk')
     if len(certificates)!=1:raise ValueError('APK signing identities differ')
     info={'version':version,'versionCode':code,'tag':'streamgram-tv-v'+version,'commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),'configured':configured,'abis':ABIS,'signerSha256':certificates.pop(),'pins':json.loads((ROOT/'streamgram/tv-versions.json').read_text())}
     (out/f'build-info{suffix}.json').write_text(json.dumps(info,indent=2)+'\n')

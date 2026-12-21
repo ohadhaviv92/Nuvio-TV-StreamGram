@@ -43,17 +43,27 @@ function snapshot() {
   const url = configured && /^\/[A-Za-z0-9_-]+\/manifest\.json$/.test(pathname)
     ? `http://127.0.0.1:${port}${pathname}` : null;
   const user = url && users[pathname.split('/')[1]];
-  // Probe only while the settings screen is open. A stored session can be revoked.
+  // Start the selected session once. Catalog requests share the in-flight client.
   if (!user || lastCheck?.session !== user.sessionString) {
     lastCheck = null;
     connected = false;
   }
-  if (user && gateway.pairing() && (!lastCheck || (!lastCheck.pending && Date.now() - checkedAt > 60000))) {
+  if (user && (!lastCheck || (gateway.pairing() && !lastCheck.pending && Date.now() - checkedAt > 60000))) {
+    const initial = !lastCheck;
     const check = lastCheck = {session:user.sessionString, pending:true};
-    telegram.checkTelegramConnection(user.token, user.sessionString)
+    // Initial client creation already validates the session with getMe().
+    const probe = initial
+      ? telegram.getClientForUser(user.token, user.sessionString).then(client => client.connected)
+      : telegram.checkTelegramConnection(user.token, user.sessionString);
+    probe
       .then(ok => { if (lastCheck === check) connected = ok; })
       .catch(() => { if (lastCheck === check) connected = false; })
-      .finally(() => { check.pending = false; checkedAt = Date.now(); });
+      .finally(() => {
+        if (lastCheck !== check) return;
+        check.pending = false;
+        checkedAt = Date.now();
+        if (!failed) publish({connected});
+      });
   }
   publish({paused:false, configured, connected, manifestUrl:url, selectionRequired:status === 'selection-required'});
 }
