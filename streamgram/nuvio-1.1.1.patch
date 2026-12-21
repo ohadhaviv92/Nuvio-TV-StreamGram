@@ -251,10 +251,31 @@ index e8914e535..9e3b47625 100644
          super.onDestroy()
      }
 diff --git a/app/src/main/java/com/nuvio/tv/core/sync/HomeCatalogSyncSupport.kt b/app/src/main/java/com/nuvio/tv/core/sync/HomeCatalogSyncSupport.kt
-index 82e102fe2..3f397143c 100644
+index 82e102fe2..7eaeb3629 100644
 --- a/app/src/main/java/com/nuvio/tv/core/sync/HomeCatalogSyncSupport.kt
 +++ b/app/src/main/java/com/nuvio/tv/core/sync/HomeCatalogSyncSupport.kt
-@@ -138,5 +138,5 @@ private fun buildCatalogEntries(addons: List<Addon>): List<HomeCatalogSyncEntry>
+@@ -1,4 +1,5 @@
+ package com.nuvio.tv.core.sync
+
++import com.nuvio.tv.streamgram.EMBEDDED_STREAMGRAM_ID
+ import com.nuvio.tv.data.mediaserver.ServerCatalog
+ import com.nuvio.tv.domain.model.catalogTypeKey
+@@ -35,8 +36,11 @@ internal fun homeCollectionKey(collectionId: String): String {
+ }
+
+-internal fun List<String>.withLocalServerKeys(local: List<String>): List<String> =
++internal fun isLocalCatalogKey(key: String): Boolean =
++    ServerCatalog.isServerKey(key) || key.startsWith("${EMBEDDED_STREAMGRAM_ID}_")
++
++internal fun List<String>.withLocalCatalogKeys(local: List<String>): List<String> =
+     local.withIndex()
+-        .filter { ServerCatalog.isServerKey(it.value) }
+-        .fold(filterNot(ServerCatalog::isServerKey).toMutableList()) { keys, (index, key) ->
++        .filter { isLocalCatalogKey(it.value) }
++        .fold(filterNot(::isLocalCatalogKey).toMutableList()) { keys, (index, key) ->
+             keys.apply { add(index.coerceAtMost(size), key) }
+         }
+@@ -138,5 +142,5 @@ private fun buildCatalogEntries(addons: List<Addon>): List<HomeCatalogSyncEntry>
      val seenKeys = mutableSetOf<String>()
  
 -    addons.enabledAddons().forEach { addon ->
@@ -262,15 +283,71 @@ index 82e102fe2..3f397143c 100644
          addon.catalogs
              .filter { it.shouldShowOnHomeForSync() }
 diff --git a/app/src/main/java/com/nuvio/tv/data/local/AddonPreferences.kt b/app/src/main/java/com/nuvio/tv/data/local/AddonPreferences.kt
-index 9a90a94e4..4bbd74b2d 100644
+index 9a90a94e4..c1196630a 100644
 --- a/app/src/main/java/com/nuvio/tv/data/local/AddonPreferences.kt
 +++ b/app/src/main/java/com/nuvio/tv/data/local/AddonPreferences.kt
-@@ -103,4 +103,5 @@ class AddonPreferences @Inject constructor(
+@@ -3,4 +3,6 @@ package com.nuvio.tv.data.local
+ import androidx.datastore.preferences.core.Preferences
+ import androidx.datastore.preferences.core.edit
++import androidx.datastore.preferences.core.intPreferencesKey
++import com.nuvio.tv.streamgram.StreamGramPolicy
+ import androidx.datastore.preferences.core.stringPreferencesKey
+ import androidx.datastore.preferences.core.stringSetPreferencesKey
+@@ -45,4 +47,5 @@ class AddonPreferences @Inject constructor(
+
+     private val gson = Gson()
++    private val streamGramPositionKey = intPreferencesKey("streamgram_position")
+     private val orderedUrlsKey = stringPreferencesKey("installed_addon_urls_ordered")
+     private val legacyUrlsKey = stringSetPreferencesKey("installed_addon_urls")
+@@ -64,4 +67,8 @@ class AddonPreferences @Inject constructor(
+     }
+
++    val streamGramPosition: Flow<Int?> = effectiveProfileIdFlow.flatMapLatest { pid ->
++        store(pid).data.map { it[streamGramPositionKey] }
++    }.distinctUntilChanged()
++
+     val installedAddonUrls: Flow<List<String>> = effectiveProfileIdFlow.flatMapLatest { pid ->
+         factory.get(pid, FEATURE).data.map { preferences ->
+@@ -103,4 +110,5 @@ class AddonPreferences @Inject constructor(
              val current = getCurrentList(preferences)
              val normalizedUrl = canonicalizeUrl(url)
 +            if (com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(normalizedUrl)) return@edit
              if (current.any { canonicalizeUrl(it).equals(normalizedUrl, ignoreCase = true) }) return@edit
              preferences[orderedUrlsKey] = gson.toJson(current + normalizedUrl)
+@@ -142,5 +150,8 @@ class AddonPreferences @Inject constructor(
+         var changed = false
+         store().edit { preferences ->
+-            val orderedUrls = urls.map(::canonicalizeUrl)
++            // A local-only move must persist even when the cloud order is unchanged.
++            val position = urls.indexOfFirst(StreamGramPolicy::isLocalUrl)
++            if (position >= 0) preferences[streamGramPositionKey] = position
++            val orderedUrls = urls.filterNot(StreamGramPolicy::isLocalUrl).map(::canonicalizeUrl)
+             val currentUrls = getCurrentList(preferences).map(::canonicalizeUrl)
+             if (orderedUrls == currentUrls) return@edit
+diff --git a/app/src/main/java/com/nuvio/tv/data/local/LayoutPreferenceDataStore.kt b/app/src/main/java/com/nuvio/tv/data/local/LayoutPreferenceDataStore.kt
+index 356124145..c228aa715 100644
+--- a/app/src/main/java/com/nuvio/tv/data/local/LayoutPreferenceDataStore.kt
++++ b/app/src/main/java/com/nuvio/tv/data/local/LayoutPreferenceDataStore.kt
+@@ -16,6 +16,6 @@ import com.nuvio.tv.core.sync.buildHomeCatalogSyncPayload
+ import com.nuvio.tv.core.sync.homeCatalogKey
+ import com.nuvio.tv.core.sync.homeCollectionKey
+-import com.nuvio.tv.core.sync.withLocalServerKeys
+-import com.nuvio.tv.data.mediaserver.ServerCatalog
++import com.nuvio.tv.core.sync.withLocalCatalogKeys
++import com.nuvio.tv.core.sync.isLocalCatalogKey
+ import com.nuvio.tv.domain.model.Addon
+ import com.nuvio.tv.domain.model.CardDepthStyle
+@@ -927,7 +927,7 @@ class LayoutPreferenceDataStore @Inject constructor(
+         store().edit { prefs ->
+             val local = readHomeCatalogSettingsState(prefs)
+-            val orderKeys = remoteOrderKeys.withLocalServerKeys(local.orderKeys)
+-            val disabledKeys = remoteDisabledKeys + local.disabledKeys.filter(ServerCatalog::isServerKey)
+-            val titles = remoteTitles + local.customTitles.filterKeys(ServerCatalog::isServerKey)
++            val orderKeys = remoteOrderKeys.withLocalCatalogKeys(local.orderKeys)
++            val disabledKeys = remoteDisabledKeys + local.disabledKeys.filter(::isLocalCatalogKey)
++            val titles = remoteTitles + local.customTitles.filterKeys(::isLocalCatalogKey)
+             prefs[hideUnreleasedContentKey] = payload.hideUnreleasedContent
+             if (orderKeys.isNotEmpty()) {
 diff --git a/app/src/main/java/com/nuvio/tv/data/remote/supabase/SupabaseLibrarySyncRemoteDataSource.kt b/app/src/main/java/com/nuvio/tv/data/remote/supabase/SupabaseLibrarySyncRemoteDataSource.kt
 index 45ba07a22..75251a6b4 100644
 --- a/app/src/main/java/com/nuvio/tv/data/remote/supabase/SupabaseLibrarySyncRemoteDataSource.kt
@@ -304,17 +381,20 @@ index 45ba07a22..75251a6b4 100644
          addedAt = addedAt
      )
 diff --git a/app/src/main/java/com/nuvio/tv/data/repository/AddonRepositoryImpl.kt b/app/src/main/java/com/nuvio/tv/data/repository/AddonRepositoryImpl.kt
-index 1c8a2e927..9d7ca312a 100644
+index 1c8a2e927..c4dac2986 100644
 --- a/app/src/main/java/com/nuvio/tv/data/repository/AddonRepositoryImpl.kt
 +++ b/app/src/main/java/com/nuvio/tv/data/repository/AddonRepositoryImpl.kt
-@@ -2,5 +2,5 @@ package com.nuvio.tv.data.repository
+@@ -1,6 +1,8 @@
+ package com.nuvio.tv.data.repository
  
++import com.nuvio.tv.streamgram.EMBEDDED_STREAMGRAM_ID
++import com.nuvio.tv.streamgram.withEmbeddedAddon
  import android.content.Context
 -import android.util.Log
 +import com.nuvio.tv.streamgram.StreamGramLog as Log
  import com.google.gson.Gson
  import com.google.gson.reflect.TypeToken
-@@ -294,5 +294,27 @@ class AddonRepositoryImpl(
+@@ -294,5 +296,30 @@ class AddonRepositoryImpl(
          .stateIn(syncScope, SharingStarted.Eagerly, emptyList<Addon>())
  
 -    override fun getInstalledAddons(): Flow<List<Addon>> = installedAddonsFlow
@@ -327,7 +407,7 @@ index 1c8a2e927..9d7ca312a 100644
 +                repeat(3) {
 +                    val result = safeApiCall(context) { api.getManifest(url) }
 +                    if (result is NetworkResult.Success) {
-+                        emit(result.data.toDomain(url.removeSuffix("/manifest.json")))
++                        emit(result.data.toDomain(url.removeSuffix("/manifest.json")).copy(id = EMBEDDED_STREAMGRAM_ID))
 +                        return@flow
 +                    }
 +                    delay(1000)
@@ -338,18 +418,21 @@ index 1c8a2e927..9d7ca312a 100644
 +        source.stateIn(syncScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, null)
 +    }
 +
-+    override fun getInstalledAddons(): Flow<List<Addon>> = combine(installedAddonsFlow, streamGramAddon) { installed, local ->
-+        installed.filterNot { com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(it.baseUrl) } + listOfNotNull(local)
++    override fun getInstalledAddons(): Flow<List<Addon>> = combine(
++        installedAddonsFlow, streamGramAddon, preferences.streamGramPosition
++    ) { installed, local, position ->
++        val regular = installed.filterNot { com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(it.baseUrl) }
++        if (local == null) regular else regular.withEmbeddedAddon(local, position)
 +    }
  
      override suspend fun fetchAddon(baseUrl: String): NetworkResult<Addon> {
-@@ -321,4 +343,5 @@ class AddonRepositoryImpl(
+@@ -321,4 +348,5 @@ class AddonRepositoryImpl(
      override suspend fun addAddon(url: String) {
          val cleanUrl = canonicalizeUrl(url)
 +        if (com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(cleanUrl)) return
          if (!preferences.addAddon(cleanUrl)) return
          triggerRemoteSync()
-@@ -326,4 +349,8 @@ class AddonRepositoryImpl(
+@@ -326,4 +354,8 @@ class AddonRepositoryImpl(
  
      override suspend fun removeAddon(url: String) {
 +        if (com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(url)) {
@@ -358,13 +441,7 @@ index 1c8a2e927..9d7ca312a 100644
 +        }
          val cleanUrl = canonicalizeUrl(url)
          if (!preferences.removeAddon(cleanUrl)) return
-@@ -336,9 +363,13 @@ class AddonRepositoryImpl(
- 
-     override suspend fun setAddonOrder(urls: List<String>) {
--        if (!preferences.setAddonOrder(urls)) return
-+        if (!preferences.setAddonOrder(urls.filterNot { com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(it) })) return
-         triggerRemoteSync()
-     }
+@@ -341,4 +373,8 @@ class AddonRepositoryImpl(
  
      override suspend fun setAddonEnabled(url: String, enabled: Boolean) {
 +        if (com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(url)) {
@@ -433,3 +510,45 @@ index cc39cbce6..99e9080a6 100644
 +    <string name="streamgram_app_name" translatable="false">Nuvio StreamGram TV</string>
      <string name="app_name">Nuvio</string>
      <string name="tv_channel_continue_watching">Continue Watching</string>
+diff --git a/app/src/test/java/com/nuvio/tv/core/sync/HomeCatalogSyncSupportTest.kt b/app/src/test/java/com/nuvio/tv/core/sync/HomeCatalogSyncSupportTest.kt
+index 0b25622b3..c49992ce4 100644
+--- a/app/src/test/java/com/nuvio/tv/core/sync/HomeCatalogSyncSupportTest.kt
++++ b/app/src/test/java/com/nuvio/tv/core/sync/HomeCatalogSyncSupportTest.kt
+@@ -1,4 +1,6 @@
+ package com.nuvio.tv.core.sync
+
++import com.nuvio.tv.streamgram.EMBEDDED_STREAMGRAM_ID
++import com.nuvio.tv.streamgram.withEmbeddedAddon
+ import com.nuvio.tv.domain.model.Addon
+ import com.nuvio.tv.domain.model.AddonResource
+@@ -13,4 +15,20 @@ import org.junit.Test
+ class HomeCatalogSyncSupportTest {
+
++    @Test
++    fun restoresLocalPositionsAcrossRemoteRefresh() {
++        val live = homeCatalogKey(EMBEDDED_STREAMGRAM_ID, "tv", "telegram_live")
++        val folders = homeCatalogKey(EMBEDDED_STREAMGRAM_ID, "series", "telegram_folders")
++        val local = listOf(live, "a", "b", folders, "c")
++        assertEquals(
++            listOf(live, "b", "a", folders, "c"),
++            listOf("b", "a", "c").withLocalCatalogKeys(local)
++        )
++        val addons = listOf("a", "b")
++        assertEquals(listOf("a", "local", "b"), addons.withEmbeddedAddon("local", 1))
++        assertEquals(listOf("local", "a", "b"), addons.withEmbeddedAddon("local", 0))
++        assertEquals(addons + "local", addons.withEmbeddedAddon("local", null))
++        assertEquals(addons + "local", addons.withEmbeddedAddon("local", 9))
++    }
++
+     @Test
+     fun `manifest case is synced while old order disabled flags and titles survive`() {
+diff --git a/app/src/test/java/com/nuvio/tv/data/repository/AddonManifestPlaceholderTest.kt b/app/src/test/java/com/nuvio/tv/data/repository/AddonManifestPlaceholderTest.kt
+index bca6b9370..1b856b27a 100644
+--- a/app/src/test/java/com/nuvio/tv/data/repository/AddonManifestPlaceholderTest.kt
++++ b/app/src/test/java/com/nuvio/tv/data/repository/AddonManifestPlaceholderTest.kt
+@@ -253,4 +253,5 @@ class AddonManifestPlaceholderTest {
+
+         val preferences = mockk<AddonPreferences>()
++        every { preferences.streamGramPosition } returns flowOf(null)
+         every { preferences.installedAddonUrls } returns flowOf(listOf(addonUrl))
+         every { preferences.userSetNames } returns userSetNames

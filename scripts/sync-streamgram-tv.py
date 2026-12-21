@@ -158,15 +158,11 @@ BOOTSTRAP = "4cb3e3492a1e17a911702e74926bedecd593edea"  # Nuvio 1.1.1
 BOT = ("git", "-c", "user.name=github-actions[bot]", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com")
 
 
-def stable_tree(directory, commit, previous):
+def restore_stable_integration(directory):
     # A separate checkout keeps dev's newer Nuvio beta out of the stable APK.
     def git(*args):
         return run(*BOT, "-C", str(directory), *args)
 
-    if not previous:
-        if commit != BOOTSTRAP:
-            raise ValueError("No reviewed stable base for this Nuvio revision")
-        git("apply", "--index", str(Path("streamgram/nuvio-1.1.1.patch").resolve()))
     # Share the fork's integration, updater and trusted build workflows across both trees.
     shared = [".github/workflows", ".gitignore", "streamgram", "STREAMGRAM-TV.md", "scripts/*streamgram*",
               "scripts/test-tv-gateway.cjs", "app/src/*/java/com/nuvio/tv/streamgram/*.kt",
@@ -230,6 +226,11 @@ def sync(apply):
     # Publish at most one version per tick. A newer stable build needs a fresh
     # beta build too, since Android will reject a lower versionCode.
     for channel, pair in pairs.items():
+        # The initial stable pair predates channel tracking. It was never a TV release.
+        if channel == "stable" and not stable_tag and state.get("stableBaseline") == [
+            source["tag_name"] for source in pair
+        ]:
+            continue
         previous = stable if channel == "stable" else pins
         if previous and same_sources(previous, pair) and (
             channel == "stable" or state.get("channel", "beta") == "beta"
@@ -274,6 +275,8 @@ def sync(apply):
     state = {"tag": target, "channel": channel, "code": code}
     if channel == "stable" or stable_tag:
         state["stableTag"] = target if channel == "stable" else stable_tag
+    elif "stableBaseline" in pins.get("tvSync", {}):
+        state["stableBaseline"] = pins["tvSync"]["stableBaseline"]
     target_pins["tvSync"] = state
     print(f"{channel}: Nuvio {tag}, StreamGram {sg['tag_name']} -> {target}")
     if not apply:
@@ -300,13 +303,19 @@ def publish_plan(pins, target_pins, separate, stable, stable_tag, original, vers
     if separate:
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp) / "stable"
-            run("git", "worktree", "add", "--detach", str(directory), stable_tag or commit)
+            run("git", "worktree", "add", "--detach", str(directory), stable_tag or BOOTSTRAP)
             try:
-                if stable and stable["nuvio"]["commit"] != commit:
-                    run("git", "merge-base", "--is-ancestor", stable["nuvio"]["commit"], commit)
+                base = stable["nuvio"]["commit"] if stable else BOOTSTRAP
+                if not stable_tag:
+                    run("git", "-C", str(directory), "apply", "--index",
+                        str(Path("streamgram/nuvio-1.1.1.patch").resolve()))
+                if base != commit:
+                    run("git", "merge-base", "--is-ancestor", base, commit)
+                    if not stable_tag:
+                        run(*BOT, "-C", str(directory), "commit", "-am", "Integrate StreamGram on Nuvio 1.1.1")
                     with contextlib.chdir(directory):
                         merge_nuvio(commit, CONFIG.read_text())
-                stable_tree(directory, commit, stable_tag)
+                restore_stable_integration(directory)
                 (directory / PINS).write_text(json.dumps(target_pins, indent=2) + "\n")
                 config = directory / CONFIG
                 config.write_text(set_version(config.read_text(), code, version))

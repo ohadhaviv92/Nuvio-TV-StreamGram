@@ -63,6 +63,8 @@ Preparation downloads only checksum-verified archives. All runtime files, licens
 
 In **Settings → About → Update channel**, Stable receives releases built from two stable sources. Beta also includes previews. The watcher selects the highest semantic version of each source independently. A GitHub prerelease flag, a prerelease suffix, or an alpha, beta, RC or preview label in either release title disqualifies that pair from Stable. When both selections match, one stable release serves both channels.
 
+The initial stable pair (Nuvio 1.1.1 and StreamGram 1.3.0) is recorded in `tvSync.stableBaseline`. The watcher waits for a new upstream release before creating the first Stable build. A TV-only RC therefore does not trigger a second build from the older pair.
+
 When Nuvio on dev is ahead of Stable, the watcher builds Stable in an isolated Git worktree from the previous stable tag. The first such build uses the reviewed StreamGram integration patch for Nuvio 1.1.1. Shared StreamGram code, updater and workflows come from dev. Other Nuvio changes merge only into the matching source tree. Conflicts outside version fields stop the run. The stable tag records the actual source pins. The dev branch keeps its own source pins and records the last dispatched tag, global code and stable tag in `tvSync`.
 
 Each hourly run dispatches at most one configured build, with Stable first. The next run checks publication before issuing a higher Android versionCode. An interrupted build gets one automatic retry. A new stable build also triggers a fresh beta build on the next run if a preview pair exists, so switching to Beta never requires installing a lower code.

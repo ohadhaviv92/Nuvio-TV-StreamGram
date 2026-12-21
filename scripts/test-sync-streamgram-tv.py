@@ -101,6 +101,26 @@ class Watcher(unittest.TestCase):
         for upstream in ("1.2.0-beta.9", "1.2.0-beta.10"):
             self.assertEqual(watch.next_version("beta", upstream, candidate), "1.2.0-beta.10")
 
+    def test_existing_stable_pair_waits_for_a_source_change(self):
+        pins = json.loads(watch.PINS.read_text())
+        pins["tvSync"] = {"stableBaseline": ["1.0.0", "v1.0.0"]}
+        pins["nuvio"]["commit"] = "base"
+        watch.PINS.write_text(json.dumps(pins))
+        tv = dict(release(1), tag_name="1.0.0", prerelease=False)
+        sg = dict(tv, tag_name="v1.0.0")
+        beta = dict(release(1), tag_name=pins["nuvio"]["tag"])
+        with patch.object(watch, "releases", side_effect=[[tv, beta], [sg, release(2)], [tv, beta], [sg, release(3)]]), \
+             patch.object(watch, "fetch_pin", return_value=dict(version="1.3.0-beta.1")) as fetch, \
+             patch.object(watch, "run", return_value=watch.CONFIG.read_text()), \
+             patch.object(watch, "publish_plan") as publish:
+            watch.sync(True)
+            fetch.assert_not_called()
+            watch.sync(True)
+            fetch.assert_called_once_with(release(3))
+            updated = publish.call_args.args[1]["tvSync"]
+            self.assertEqual(updated["stableBaseline"], pins["tvSync"]["stableBaseline"])
+            self.assertEqual(updated["channel"], "beta")
+
     def test_configured_manual_dispatch(self):
         with patch.object(watch, "run", self.mock_gh):
             watch.dispatch("streamgram-tv-v1.2.0-beta.9")
