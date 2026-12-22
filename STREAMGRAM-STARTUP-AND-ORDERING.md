@@ -29,7 +29,7 @@ The switches work independently. For example, a user can skip the startup wait a
 - Start StreamGram through the existing service lifecycle whenever the integration is enabled. The wait switch controls when the startup screen can close.
 - On cold launch, skip the wait if the switch is off, the server is paused, setup is incomplete, or no usable Telegram account is selected.
 - When waiting, track Telegram connection and successful add-on manifest loading independently. Continue to Home as soon as both are ready, in either order.
-- Release the startup screen immediately on failure or if user action is required. Enforce a single 10-second deadline measured from app launch. Resuming the app or switching profiles must not restart the timer.
+- Keep waiting during temporary Telegram retry delays. Release the startup screen immediately on terminal failure or if user action is required. Enforce a single 10-second deadline measured from app launch. Switching profiles or resuming with a running service keeps the original deadline. If idle shutdown stopped the service, give the new server its own readiness check and deadline.
 - After the deadline, allow background connection and manifest loading to finish. Refresh Home when the add-on arrives without requiring a relaunch.
 
 ### 3. Save and restore both orders
@@ -73,6 +73,7 @@ Source checks catch missing connections. Runtime tests must also cover timing, p
 
 - [ ] On a fresh install, both switches appear enabled only after StreamGram is enabled. Changes survive a restart.
 - [ ] With waiting on, test both readiness sequences. Home opens after the second signal, or within 10 seconds if a signal never arrives.
+- [ ] Background the app until the service stops, then reopen. Verify the first title can find StreamGram after the new connection and manifest are ready.
 - [ ] With waiting off, a slow Telegram connection adds no startup delay. StreamGram appears when ready.
 - [ ] A paused server, missing account, account selection prompt, or failed manifest fetch releases the startup screen promptly.
 - [ ] Move StreamGram between two add-ons and place two of its catalogs in different parts of Home. Restart with waiting off and remembering on. All three positions return after a delayed connection.

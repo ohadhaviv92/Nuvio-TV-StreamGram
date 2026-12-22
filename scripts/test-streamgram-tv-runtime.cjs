@@ -57,6 +57,16 @@ test('recover a dropped client without phone pairing or restarting the server', 
   assert.equal(tv.closes, 0);
 });
 
+test('startup stays pending through retry backoff until Telegram is usable', async () => {
+  const tv = await runtime(n => ({connected:n > 1}));
+  assert.equal(tv.state.connectionPending, true);
+  await tv.tick();
+  assert.equal(tv.state.connectionPending, true);
+  await tv.tick();
+  assert.equal(tv.state.connected, true);
+  assert.equal(tv.state.connectionPending, false);
+});
+
 test('transient failure retries with delay and shares one pending connection', async () => {
   let finish;
   const tv = await runtime(n => {
@@ -84,6 +94,7 @@ test('expired credentials stop retries until the session changes', async () => {
     if (n === 1) throw Object.assign(new Error('expired'), {code:401});
     return {connected:true};
   });
+  assert.equal(tv.state.connectionPending, false);
   await tv.tick(120000);
   assert.equal(tv.calls, 1);
   tv.user.sessionString = 'renewed';

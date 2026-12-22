@@ -14,19 +14,40 @@ internal class StreamGramStartup {
     private var connected = false
     private var loaded = false
     private var started = false
+    private var generation = 0
+
+    // Only a real idle shutdown invalidates the prior server and its deadline.
+    @Synchronized
+    fun stoppedWhenIdle() {
+        generation++
+        started = false
+        connected = false
+        loaded = false
+        finish()
+    }
 
     @Synchronized
-    fun begin(scope: CoroutineScope, elapsedMs: Long, waitForConnection: Boolean = true) {
+    fun begin(scope: CoroutineScope, elapsedMs: Long, waitForConnection: Boolean = true,
+              hasSavedAccount: () -> Boolean = { true }) {
         if (started) return
         started = true
         if (!waitForConnection) return
         val remaining = 10_000L - elapsedMs
         if (remaining <= 0) return
+        val session = generation
         waiting.value = true
+        scope.launch {
+            if (!hasSavedAccount()) finishSession(session)
+        }
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             delay(remaining)
-            finish()
+            finishSession(session)
         }
+    }
+
+    @Synchronized
+    private fun finishSession(session: Int) {
+        if (session == generation) finish()
     }
 
     @Synchronized

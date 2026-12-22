@@ -26,15 +26,12 @@ object StreamGramHost {
     private val startup = StreamGramStartup()
     val startupPending = startup.pending
 
-    // Called once in the UI process, independent of activity and profile changes.
+    // The initial deadline includes application startup. A stopped server needs a fresh check.
     fun beginStartup(launchedAt: Long) {
         if (!enabled) return
         startup.begin(scope, android.os.SystemClock.elapsedRealtime() - launchedAt,
-            waitForConnection = StreamGramOption.WaitForConnection.enabled.value)
-        if (!startupPending.value) return
-        scope.launch {
-            if (!hasSavedAccount()) startup.finish()
-        }
+            waitForConnection = StreamGramOption.WaitForConnection.enabled.value,
+            hasSavedAccount = ::hasSavedAccount)
     }
 
     private fun hasSavedAccount(): Boolean {
@@ -73,7 +70,12 @@ object StreamGramHost {
     val state = mutableState.asStateFlow()
     private val mutableManifest = MutableStateFlow<String?>(null)
     val manifest = mutableManifest.asStateFlow()
-    private val stopWhenIdle = Runnable { if (owners.isEmpty()) stop() }
+    private val stopWhenIdle = Runnable {
+        if (owners.isEmpty() && bound) {
+            stop()
+            startup.stoppedWhenIdle()
+        }
+    }
     val enabled: Boolean get() = ::app.isInitialized && app.getSharedPreferences("streamgram", 0).getBoolean("enabled", false)
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) = Unit
@@ -94,7 +96,10 @@ object StreamGramHost {
     }
     fun acquire(context: Context, owner: Any) {
         init(context); owners.add(owner); handler.removeCallbacks(stopWhenIdle)
-        if (enabled && !bound) start()
+        if (enabled && !bound) {
+            beginStartup(android.os.SystemClock.elapsedRealtime())
+            start()
+        }
     }
     fun release(owner: Any) { owners.remove(owner); if (owners.isEmpty()) handler.postDelayed(stopWhenIdle, 3000) }
     fun setEnabled(value: Boolean) {

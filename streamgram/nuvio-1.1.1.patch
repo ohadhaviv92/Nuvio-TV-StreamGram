@@ -466,7 +466,7 @@ index 1c8a2e927..b227de9cb 100644
 +import com.nuvio.tv.streamgram.StreamGramLog as Log
  import com.google.gson.Gson
  import com.google.gson.reflect.TypeToken
-@@ -294,5 +296,32 @@ class AddonRepositoryImpl(
+@@ -294,5 +296,35 @@ class AddonRepositoryImpl(
          .stateIn(syncScope, SharingStarted.Eagerly, emptyList<Addon>())
 
 -    override fun getInstalledAddons(): Flow<List<Addon>> = installedAddonsFlow
@@ -480,7 +480,6 @@ index 1c8a2e927..b227de9cb 100644
 +                    val result = safeApiCall(context) { api.getManifest(url) }
 +                    if (result is NetworkResult.Success) {
 +                        emit(result.data.toDomain(url.removeSuffix("/manifest.json")).copy(id = EMBEDDED_STREAMGRAM_ID))
-+                        com.nuvio.tv.streamgram.StreamGramHost.addonLoaded(url, success = true)
 +                        return@flow
 +                    }
 +                    if (it < 2) delay(1000)
@@ -496,17 +495,21 @@ index 1c8a2e927..b227de9cb 100644
 +        installedAddonsFlow, streamGramAddon, preferences.streamGramPosition
 +    ) { installed, local, position ->
 +        val regular = installed.filterNot { com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(it.baseUrl) }
-+        if (local == null) regular else regular.withEmbeddedAddon(local, position)
++        if (local == null) return@combine regular
++        // Signal readiness only once new stream requests can read this add-on.
++        val url = local.baseUrl + "/manifest.json"
++        com.nuvio.tv.streamgram.StreamGramHost.addonLoaded(url, success = true)
++        regular.withEmbeddedAddon(local, position)
 +    }
 
      override suspend fun fetchAddon(baseUrl: String): NetworkResult<Addon> {
-@@ -321,4 +350,5 @@ class AddonRepositoryImpl(
+@@ -321,4 +353,5 @@ class AddonRepositoryImpl(
      override suspend fun addAddon(url: String) {
          val cleanUrl = canonicalizeUrl(url)
 +        if (com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(cleanUrl)) return
          if (!preferences.addAddon(cleanUrl)) return
          triggerRemoteSync()
-@@ -326,4 +356,8 @@ class AddonRepositoryImpl(
+@@ -326,4 +359,8 @@ class AddonRepositoryImpl(
 
      override suspend fun removeAddon(url: String) {
 +        if (com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(url)) {
@@ -515,7 +518,7 @@ index 1c8a2e927..b227de9cb 100644
 +        }
          val cleanUrl = canonicalizeUrl(url)
          if (!preferences.removeAddon(cleanUrl)) return
-@@ -341,4 +375,8 @@ class AddonRepositoryImpl(
+@@ -341,4 +378,8 @@ class AddonRepositoryImpl(
 
      override suspend fun setAddonEnabled(url: String, enabled: Boolean) {
 +        if (com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(url)) {

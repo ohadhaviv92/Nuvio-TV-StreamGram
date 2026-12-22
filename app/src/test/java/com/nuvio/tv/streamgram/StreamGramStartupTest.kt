@@ -34,6 +34,33 @@ class StreamGramStartupTest {
         assertFalse(gate.pending.value)
     }
 
+    @Test fun idleRestartNeedsFreshSignalsAndIgnoresOldDeadline() = runTest {
+        val gate = StreamGramStartup()
+        gate.begin(this, 0)
+        gate.serverReady(true, false, true)
+        gate.addonLoaded(true)
+        advanceTimeBy(4000)
+        gate.stoppedWhenIdle()
+        gate.begin(this, 0)
+        gate.serverReady(true, false, true)
+        advanceTimeBy(6001)
+        assertTrue(gate.pending.value)
+        gate.addonLoaded(true)
+        assertFalse(gate.pending.value)
+    }
+
+    @Test fun idleRestartRespectsMissingAccountAndOptOut() = runTest {
+        val gate = StreamGramStartup()
+        gate.begin(this, 0)
+        gate.stoppedWhenIdle()
+        gate.begin(this, 0, hasSavedAccount = { false })
+        runCurrent()
+        assertFalse(gate.pending.value)
+        gate.stoppedWhenIdle()
+        gate.begin(this, 0, waitForConnection = false)
+        assertFalse(gate.pending.value)
+    }
+
     @Test fun waitsForBothSignalsInEitherOrder() = runTest {
         for (addonFirst in listOf(true, false)) {
             val gate = StreamGramStartup()

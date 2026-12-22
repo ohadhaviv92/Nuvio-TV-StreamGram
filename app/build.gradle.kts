@@ -140,8 +140,8 @@ android {
         minSdk = 24
         targetSdk = 36
         externalNativeBuild { cmake { arguments("-DANDROID_STL=c++_shared"); abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") } }
-        versionCode = 1092
-        versionName = "1.2.0-beta.9.rc.4+sg.1.3.0.build.1092"
+        versionCode = 1093
+        versionName = "1.2.0-beta.9.rc.5+sg.1.3.0.build.1093"
 
         buildConfigField("String", "PARENTAL_GUIDE_API_URL", "\"${localProperties.getProperty("PARENTAL_GUIDE_API_URL", "")}\"")
         buildConfigField("String", "INTRODB_API_URL", "\"${localProperties.getProperty("INTRODB_API_URL", "")}\"")

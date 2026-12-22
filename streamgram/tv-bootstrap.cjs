@@ -74,7 +74,11 @@ async function checkClient(check, previous) {
   if (terminal || check.failures === 1) console.warn(terminal
     ? 'StreamGram TV: Telegram authorization expired'
     : 'StreamGram TV: Telegram unavailable, retry scheduled');
-  publish({connected, connectionPending:false});
+  publish({connected, connectionPending:connectionPending()});
+}
+// A scheduled retry is still part of startup. Android bounds the wait independently.
+function connectionPending() {
+  return !!lastCheck && (lastCheck.pending || (!connected && Number.isFinite(lastCheck.nextAt)));
 }
 function snapshot() {
   if (!app || busy) return publish({paused:!app, manifestUrl:null, connected:false, connectionPending:false, selectionRequired:false});
@@ -104,7 +108,7 @@ function snapshot() {
       void checkClient(check, previous);
     }
   }
-  publish({paused:false, configured, connected, connectionPending:!!lastCheck?.pending, manifestUrl:url, selectionRequired:status === 'selection-required'});
+  publish({paused:false, configured, connected, connectionPending:connectionPending(), manifestUrl:url, selectionRequired:status === 'selection-required'});
 }
 async function openServer() {
   const load = createRequire(path.join(__dirname, 'server/package.json'));

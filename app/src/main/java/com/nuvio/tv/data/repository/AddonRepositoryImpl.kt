@@ -345,7 +345,6 @@ class AddonRepositoryImpl(
                     val result = safeApiCall(context) { api.getManifest(url) }
                     if (result is NetworkResult.Success) {
                         emit(result.data.toDomain(url.removeSuffix("/manifest.json")).copy(id = EMBEDDED_STREAMGRAM_ID))
-                        com.nuvio.tv.streamgram.StreamGramHost.addonLoaded(url, success = true)
                         return@flow
                     }
                     if (it < 2) delay(1000)
@@ -361,7 +360,11 @@ class AddonRepositoryImpl(
         installedAddonsFlow, streamGramAddon, preferences.streamGramPosition
     ) { installed, local, position ->
         val regular = installed.filterNot { com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(it.baseUrl) }
-        if (local == null) regular else regular.withEmbeddedAddon(local, position)
+        if (local == null) return@combine regular
+        // Signal readiness only once new stream requests can read this add-on.
+        val url = local.baseUrl + "/manifest.json"
+        com.nuvio.tv.streamgram.StreamGramHost.addonLoaded(url, success = true)
+        regular.withEmbeddedAddon(local, position)
     }
 
     override suspend fun fetchAddon(baseUrl: String): NetworkResult<Addon> {
