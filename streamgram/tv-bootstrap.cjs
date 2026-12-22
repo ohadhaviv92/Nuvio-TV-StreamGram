@@ -62,10 +62,10 @@ function snapshot() {
         if (lastCheck !== check) return;
         check.pending = false;
         checkedAt = Date.now();
-        if (!failed) publish({connected});
+        if (!failed) publish({connected, connectionPending:false});
       });
   }
-  publish({paused:false, configured, connected, manifestUrl:url, selectionRequired:status === 'selection-required'});
+  publish({paused:false, configured, connected, connectionPending:!!lastCheck?.pending, manifestUrl:url, selectionRequired:status === 'selection-required'});
 }
 async function openServer() {
   const load = createRequire(path.join(__dirname, 'server/package.json'));

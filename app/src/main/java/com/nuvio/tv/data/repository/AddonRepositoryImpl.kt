@@ -345,10 +345,12 @@ class AddonRepositoryImpl(
                     val result = safeApiCall(context) { api.getManifest(url) }
                     if (result is NetworkResult.Success) {
                         emit(result.data.toDomain(url.removeSuffix("/manifest.json")).copy(id = EMBEDDED_STREAMGRAM_ID))
+                        com.nuvio.tv.streamgram.StreamGramHost.addonLoaded(url, success = true)
                         return@flow
                     }
-                    delay(1000)
+                    if (it < 2) delay(1000)
                 }
+                com.nuvio.tv.streamgram.StreamGramHost.addonLoaded(url, success = false)
             }
         }
     }.flowOn(dispatcher).let { source ->

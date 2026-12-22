@@ -476,6 +476,7 @@ open class MainActivity : ComponentActivity() {
             }
 
             val activeProfileId by profileManager.activeProfileId.collectAsState()
+            val waitingForTelegram by com.nuvio.tv.streamgram.StreamGramHost.startupPending.collectAsState()
             val startupSplashEnabled by profileManager.startupSplashEnabled.collectAsState()
             val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]
             val intro = launchAnimation?.takeIf { startupSplashEnabled && motionScale?.scaleFactor != 0f }
@@ -820,7 +821,7 @@ open class MainActivity : ComponentActivity() {
                     // Wrap everything in a Box. This prevents any black flash between
                     // profile selection and the home content
                     Box(modifier = Modifier.fillMaxSize().onPreviewKeyEvent {
-                        intro?.playing == true && it.key != Key.Back
+                        (waitingForTelegram || intro?.playing == true) && it.key != Key.Back
                     }) {
 
                     var startupDestination = StartupDestination.Loading
@@ -1416,7 +1417,7 @@ open class MainActivity : ComponentActivity() {
                         destination = startupDestination
                     )
                     StartupSplashOverlay(
-                        showSplash = showSplash || intro?.playing == true,
+                        showSplash = showSplash || waitingForTelegram || intro?.playing == true,
                         intro = intro,
                         startupDestination = startupDestination,
                         splashBackground = splashBackground,

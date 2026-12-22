@@ -1,0 +1,46 @@
+package com.nuvio.tv.streamgram
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/** Only the logo waits. The server and manifest fetch keep running after the deadline. */
+internal class StreamGramStartup {
+    private val waiting = MutableStateFlow(false)
+    val pending = waiting.asStateFlow()
+    private var connected = false
+    private var loaded = false
+    private var started = false
+
+    @Synchronized
+    fun begin(scope: CoroutineScope, elapsedMs: Long) {
+        if (started) return
+        started = true
+        val remaining = 10_000L - elapsedMs
+        if (remaining <= 0) return
+        waiting.value = true
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            delay(remaining)
+            finish()
+        }
+    }
+
+    @Synchronized
+    fun serverReady(usable: Boolean, connecting: Boolean, connected: Boolean) {
+        this.connected = connected
+        if (!usable || (!connecting && !connected) || (connected && loaded)) finish()
+    }
+
+    @Synchronized
+    fun addonLoaded(success: Boolean) {
+        loaded = success
+        if (!success || connected) finish()
+    }
+
+    fun finish() {
+        waiting.value = false
+    }
+}

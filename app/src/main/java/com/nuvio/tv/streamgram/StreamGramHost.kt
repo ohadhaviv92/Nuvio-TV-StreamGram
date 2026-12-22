@@ -23,6 +23,42 @@ import java.util.concurrent.TimeUnit
 
 object StreamGramHost {
     private lateinit var app: Context
+    private val startup = StreamGramStartup()
+    val startupPending = startup.pending
+
+    // Called once in the UI process, independent of activity and profile changes.
+    fun beginStartup(launchedAt: Long) {
+        if (!enabled) return
+        startup.begin(scope, android.os.SystemClock.elapsedRealtime() - launchedAt)
+        scope.launch {
+            if (!hasSavedAccount()) startup.finish()
+        }
+    }
+
+    private fun hasSavedAccount(): Boolean {
+        val home = File(app.filesDir, "streamgram")
+        if (File(home, "paused.json").exists()) return false
+        return runCatching {
+            val config = JSONObject(File(home, "data/config.json").readText())
+            val telegram = config.optJSONObject("telegram")
+            if (!com.nuvio.tv.BuildConfig.STREAMGRAM_CONFIGURED &&
+                ((telegram?.optInt("apiId") ?: 0) <= 0 || telegram?.optString("apiHash").isNullOrBlank() ||
+                    config.optJSONObject("tmdb")?.optString("bearerToken").isNullOrBlank())) return false
+            val users = config.getJSONObject("users")
+            val accounts = users.keys().asSequence().filter { key ->
+                val user = users.getJSONObject(key)
+                user.optString("sessionString", "").isNotBlank() && user.optString("token", "").isNotBlank()
+            }.toList()
+            val selection = File(home, "selection.json")
+            val selected = if (selection.exists()) JSONObject(selection.readText()).optString("id") else ""
+            accounts.size == 1 || selected in accounts
+        }.getOrDefault(false)
+    }
+
+    fun addonLoaded(url: String, success: Boolean) {
+        if (manifest.value == url) startup.addonLoaded(success)
+    }
+
     private val owners = mutableSetOf<Any>()
     private val handler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -40,6 +76,7 @@ object StreamGramHost {
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) = Unit
         override fun onServiceDisconnected(name: ComponentName?) {
+            startup.finish()
             mutableManifest.value = null
             mutableState.value = JSONObject().put("phase", "failed").put("error", "StreamGram stopped. Select Restart StreamGram.")
             // Release a dead binding; restart remains explicit, avoiding a crash loop.
@@ -70,7 +107,7 @@ object StreamGramHost {
         mutableState.value = JSONObject().put("phase", "starting")
         mutableManifest.value = null
         bound = app.bindService(Intent(app, StreamGramService::class.java), connection, Context.BIND_AUTO_CREATE)
-        if (!bound) { mutableState.value = JSONObject().put("phase", "failed"); return }
+        if (!bound) { startup.finish(); mutableState.value = JSONObject().put("phase", "failed"); return }
         val began = System.currentTimeMillis()
         poll = scope.launch {
             while (isActive) {
@@ -78,19 +115,32 @@ object StreamGramHost {
                 if (current?.optString("nonce") == secret && System.currentTimeMillis() - current.optLong("updatedAt") < 10000) {
                     ensureActive()
                     mutableState.value = current
+                    if (startupPending.value) {
+                        when (current.optString("phase")) {
+                            "failed" -> startup.finish()
+                            "running" -> startup.serverReady(
+                                usable = !current.optBoolean("paused") &&
+                                    StreamGramPolicy.isManifest(current.optString("manifestUrl")),
+                                connecting = current.optBoolean("connectionPending"),
+                                connected = current.optBoolean("connected"),
+                            )
+                        }
+                    }
                     mutableManifest.value = if (current.optString("phase") == "running") current.optString("manifestUrl").takeIf { StreamGramPolicy.isManifest(it) } else null
                 } else if (current != null && mutableState.value.optString("phase") == "running") {
+                    startup.finish()
                     mutableManifest.value = null
                     mutableState.value = JSONObject().put("phase", "failed").put("error", "StreamGram is not responding. Select Restart StreamGram.")
                 }
                 if (mutableState.value.optString("phase") == "starting" && System.currentTimeMillis() - began > 180000) {
                     mutableState.value = JSONObject().put("phase", "failed").put("error", "Startup timed out. Check storage and restart StreamGram.")
                 }
-                delay(1000)
+                delay(if (startupPending.value) 200L else 1000L)
             }
         }
     }
     private fun stop() {
+        startup.finish()
         poll?.cancel(); poll = null
         mutableManifest.value = null
         mutableState.value = JSONObject().put("phase", "stopped")
