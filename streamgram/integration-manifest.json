@@ -147,8 +147,9 @@
       "package-streamgram-tv.py"
     ],
     "app/src/androidTest/java/com/nuvio/tv/streamgram/StreamGramSmokeTest.kt": [
-      "ExternalPlaybackKeepAliveService.start(context)",
-      "ExternalPlaybackKeepAliveService.stop(context)"
+      "Intent(context, ExternalPlaybackKeepAliveService::class.java)",
+      "context.startService(keepAlive)",
+      "context.stopService(keepAlive)"
     ]
   }
 }

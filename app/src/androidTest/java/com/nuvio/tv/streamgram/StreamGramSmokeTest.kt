@@ -18,6 +18,7 @@ class StreamGramSmokeTest {
         val instrumentation=InstrumentationRegistry.getInstrumentation()
         val context=instrumentation.targetContext
         val owner=Any()
+        val keepAlive = Intent(context, ExternalPlaybackKeepAliveService::class.java)
         val sentinel=File(context.filesDir,"streamgram/smoke-sentinel")
         var activity: android.app.Activity? = null
         try {
@@ -50,17 +51,17 @@ class StreamGramSmokeTest {
 
             // Leave only the external player service as owner beyond the idle shutdown delay.
             val nonce = StreamGramHost.state.value.getString("nonce")
-            instrumentation.runOnMainSync { ExternalPlaybackKeepAliveService.start(context) }
+            assertNotNull(context.startService(keepAlive))
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync { activity?.finish(); StreamGramHost.release(owner) }
             withTimeout(10000) { while (activity?.isDestroyed != true) delay(100) }
             delay(4000)
             assertEquals("running", StreamGramHost.state.value.optString("phase"))
             assertEquals(nonce, StreamGramHost.state.value.getString("nonce"))
-            instrumentation.runOnMainSync { ExternalPlaybackKeepAliveService.stop(context) }
+            assertTrue(context.stopService(keepAlive))
             withTimeout(10000) { StreamGramHost.state.first { it.optString("phase") == "stopped" } }
         } finally {
-            ExternalPlaybackKeepAliveService.stop(context)
+            context.stopService(keepAlive)
             sentinel.delete()
             instrumentation.runOnMainSync {activity?.finish();StreamGramHost.setEnabled(false);StreamGramHost.release(owner)}
         }
