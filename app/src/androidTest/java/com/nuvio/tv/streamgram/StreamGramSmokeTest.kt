@@ -14,7 +14,7 @@ import com.nuvio.tv.core.player.ExternalPlaybackKeepAliveService
 
 @RunWith(AndroidJUnit4::class)
 class StreamGramSmokeTest {
-    @Test fun packagedRuntimeStartsRestartsAndPreservesPrivateData() = runBlocking {
+    @Test fun packagedRuntimeStartsRestartsAndPreservesPrivateData() = runBlocking<Unit> {
         val instrumentation=InstrumentationRegistry.getInstrumentation()
         val context=instrumentation.targetContext
         val owner=Any()

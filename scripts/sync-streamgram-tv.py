@@ -305,7 +305,7 @@ def publish_plan(pins, target_pins, separate, stable, stable_tag, version):
             with candidate_tree(stable_tag or BOOTSTRAP) as directory:
                 base = stable["nuvio"]["commit"] if stable else BOOTSTRAP
                 if not stable_tag:
-                    bootstrap_stable(directory)
+                    bootstrap_stable(directory, baseline)
                 with contextlib.chdir(directory):
                     merge_release(base, commit)
                     restore_stable_integration(directory, baseline)
@@ -340,9 +340,9 @@ def candidate_tree(ref):
             run("git", "worktree", "remove", "--force", str(directory))
 
 
-def bootstrap_stable(directory):
-    run("git", "-C", str(directory), "apply", "--index",
-        str(Path("streamgram/nuvio-1.1.1.patch").resolve()))
+def bootstrap_stable(directory, baseline):
+    patch = subprocess.check_output(["git", "show", f"{baseline}:streamgram/nuvio-1.1.1.patch"])
+    subprocess.run(["git", "-C", str(directory), "apply", "--index", "-"], input=patch, check=True)
     run(*BOT, "-C", str(directory), "commit", "-m", "Integrate StreamGram on Nuvio 1.1.1")
 
 

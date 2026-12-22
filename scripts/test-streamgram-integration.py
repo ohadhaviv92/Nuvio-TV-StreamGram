@@ -16,7 +16,7 @@ class Integration(unittest.TestCase):
     def test_stable_bootstrap_and_missing_hooks(self):
         baseline = watch.run("git", "rev-parse", "HEAD")
         with watch.candidate_tree(watch.BOOTSTRAP) as directory:
-            watch.bootstrap_stable(directory)
+            watch.bootstrap_stable(directory, baseline)
             watch.restore_stable_integration(directory, baseline)
             with contextlib.chdir(directory):
                 watch.run("git", "add", "-u")
