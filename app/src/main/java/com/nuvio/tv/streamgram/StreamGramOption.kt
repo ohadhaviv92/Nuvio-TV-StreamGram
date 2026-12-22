@@ -7,8 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 /** Device-wide switches. Saved positions themselves belong to each profile. */
 internal enum class StreamGramOption(private val key: String) {
     WaitForConnection("wait_for_connection"),
-    RememberCatalogOrder("remember_catalog_order"),
-    RememberAddonPosition("remember_addon_position");
+    RememberOrder("remember_order");
 
     private val current = MutableStateFlow(true)
     val enabled = current.asStateFlow()
@@ -16,7 +15,13 @@ internal enum class StreamGramOption(private val key: String) {
 
     fun load(store: SharedPreferences) {
         preferences = store
-        current.value = store.getBoolean(key, true)
+        // RC 4 had separate switches. Respect either opt-out until the user changes the new one.
+        val default = when (this) {
+            WaitForConnection -> true
+            RememberOrder -> store.getBoolean("remember_catalog_order", true) &&
+                store.getBoolean("remember_addon_position", true)
+        }
+        current.value = store.getBoolean(key, default)
     }
 
     fun toggle() {

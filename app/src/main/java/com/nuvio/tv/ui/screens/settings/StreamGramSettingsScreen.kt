@@ -70,8 +70,7 @@ internal fun StreamGramSettingsContent(initialFocusRequester: FocusRequester) {
                 Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1.6f).verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
                         OptionRow(StreamGramOption.WaitForConnection, R.string.sg_wait_startup, R.string.sg_wait_detail)
-                        OptionRow(StreamGramOption.RememberCatalogOrder, R.string.sg_catalog_order)
-                        OptionRow(StreamGramOption.RememberAddonPosition, R.string.sg_addon_position)
+                        OptionRow(StreamGramOption.RememberOrder, R.string.sg_remember_order)
                     }
                     if (running) {
                         SetupCode(state.optString("nonce"), Modifier.weight(1f))

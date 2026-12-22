@@ -24,6 +24,28 @@ class StreamGramOrderTest {
     @get:Rule val folder = TemporaryFolder()
 
     @Test
+    fun eitherLegacyOptOutDisablesBothUntilTheCombinedSwitchIsChanged() {
+        val settings = mockk<SharedPreferences>()
+        val values = mutableMapOf<String, Boolean>()
+        every { settings.getBoolean(any(), any()) } answers {
+            values[firstArg<String>()] ?: secondArg<Boolean>()
+        }
+        val option = StreamGramOption.RememberOrder
+        for (catalog in listOf(false, true)) {
+            for (addon in listOf(false, true)) {
+                values["remember_catalog_order"] = catalog
+                values["remember_addon_position"] = addon
+                option.load(settings)
+                assertEquals(catalog && addon, option.enabled.value)
+            }
+        }
+        values["remember_catalog_order"] = false
+        values["remember_order"] = true
+        option.load(settings)
+        assertEquals(true, option.enabled.value)
+    }
+
+    @Test
     fun disablingCatalogOrderOnlyExcludesEmbeddedRows() {
         val keys = listOf("a", "${EMBEDDED_STREAMGRAM_ID}_movie_one", "b", "${EMBEDDED_STREAMGRAM_ID}_series_two")
         assertEquals(keys, keys.withCatalogPreference(true))
@@ -51,15 +73,16 @@ class StreamGramOrderTest {
                     assertFalse(prefs.setAddonOrder(listOf(regular[0], local, regular[1])))
                 } else {
                     assertEquals(1, prefs.streamGramPosition.first())
-                    val option = StreamGramOption.RememberAddonPosition
+                    val option = StreamGramOption.RememberOrder
                     val settings = mockk<SharedPreferences>()
-                    every { settings.getBoolean("remember_addon_position", true) } returns false
+                    every { settings.getBoolean(any(), any()) } answers { secondArg<Boolean>() }
+                    every { settings.getBoolean("remember_order", true) } returns false
                     option.load(settings)
                     try {
                         assertEquals(null, prefs.streamGramPosition.first())
                         assertFalse(prefs.setAddonOrder(listOf(local) + regular))
                     } finally {
-                        every { settings.getBoolean("remember_addon_position", true) } returns true
+                        every { settings.getBoolean("remember_order", true) } returns true
                         option.load(settings)
                     }
                     assertEquals(1, prefs.streamGramPosition.first())

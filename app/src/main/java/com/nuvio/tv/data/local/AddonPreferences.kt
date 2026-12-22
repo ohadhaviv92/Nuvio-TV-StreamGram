@@ -68,7 +68,7 @@ class AddonPreferences @Inject constructor(
     }
 
     val streamGramPosition: Flow<Int?> = effectiveProfileIdFlow.flatMapLatest { pid ->
-        combine(store(pid).data, StreamGramOption.RememberAddonPosition.enabled) { prefs, remember ->
+        combine(store(pid).data, StreamGramOption.RememberOrder.enabled) { prefs, remember ->
             if (remember) prefs[streamGramPositionKey] else null
         }
     }.distinctUntilChanged()
@@ -154,7 +154,7 @@ class AddonPreferences @Inject constructor(
         store().edit { preferences ->
             // A local-only move must persist even when the cloud order is unchanged.
             val position = urls.indexOfFirst(StreamGramPolicy::isLocalUrl)
-            if (position >= 0 && StreamGramOption.RememberAddonPosition.enabled.value) {
+            if (position >= 0 && StreamGramOption.RememberOrder.enabled.value) {
                 preferences[streamGramPositionKey] = position
             }
             val orderedUrls = urls.filterNot(StreamGramPolicy::isLocalUrl).map(::canonicalizeUrl)
