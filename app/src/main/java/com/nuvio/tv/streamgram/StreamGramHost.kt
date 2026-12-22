@@ -28,7 +28,7 @@ object StreamGramHost {
 
     // Called once in the UI process, independent of activity and profile changes.
     fun beginStartup(launchedAt: Long) {
-        if (!enabled) return
+        if (!enabled || !StreamGramOption.WaitForConnection.enabled.value) return
         startup.begin(scope, android.os.SystemClock.elapsedRealtime() - launchedAt)
         scope.launch {
             if (!hasSavedAccount()) startup.finish()
@@ -84,7 +84,12 @@ object StreamGramHost {
             poll?.cancel()
         }
     }
-    fun init(context: Context) { if (!::app.isInitialized) app = context.applicationContext }
+    fun init(context: Context) {
+        if (::app.isInitialized) return
+        app = context.applicationContext
+        val store = app.getSharedPreferences("streamgram", 0)
+        StreamGramOption.entries.forEach { it.load(store) }
+    }
     fun acquire(context: Context, owner: Any) {
         init(context); owners.add(owner); handler.removeCallbacks(stopWhenIdle)
         if (enabled && !bound) start()

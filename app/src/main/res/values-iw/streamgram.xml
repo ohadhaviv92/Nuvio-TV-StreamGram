@@ -17,4 +17,8 @@
     <string name="sg_select">בחרו חשבון בטלפון</string>
     <string name="sg_waiting">ממתין להגדרה</string>
     <string name="sg_expires">הקוד בתוקף לעוד %1$02d:%2$02d</string>
+    <string name="sg_wait_startup">המתנה לטלגרם בהפעלה</string>
+    <string name="sg_wait_detail">המתנה של עד 10 שניות לחיבור לטלגרם ולטעינת התוסף.</string>
+    <string name="sg_catalog_order">שמירת סדר הקטלוגים</string>
+    <string name="sg_addon_position">שמירת מיקום התוסף</string>
 </resources>

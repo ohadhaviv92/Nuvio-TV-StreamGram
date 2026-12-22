@@ -1,5 +1,6 @@
 package com.nuvio.tv.streamgram
 
+import android.content.SharedPreferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.data.local.AddonPreferences
@@ -23,6 +24,13 @@ class StreamGramOrderTest {
     @get:Rule val folder = TemporaryFolder()
 
     @Test
+    fun disablingCatalogOrderOnlyExcludesEmbeddedRows() {
+        val keys = listOf("a", "${EMBEDDED_STREAMGRAM_ID}_movie_one", "b", "${EMBEDDED_STREAMGRAM_ID}_series_two")
+        assertEquals(keys, keys.withCatalogPreference(true))
+        assertEquals(listOf("a", "b"), keys.withCatalogPreference(false))
+    }
+
+    @Test
     fun localOnlyMoveSurvivesReopeningPreferences() = runBlocking {
         val file = folder.root.resolve("addons.preferences_pb")
         val profiles = mockk<ProfileManager>()
@@ -42,6 +50,18 @@ class StreamGramOrderTest {
                     prefs.setAddonOrder(regular)
                     assertFalse(prefs.setAddonOrder(listOf(regular[0], local, regular[1])))
                 } else {
+                    assertEquals(1, prefs.streamGramPosition.first())
+                    val option = StreamGramOption.RememberAddonPosition
+                    val settings = mockk<SharedPreferences>()
+                    every { settings.getBoolean("remember_addon_position", true) } returns false
+                    option.load(settings)
+                    try {
+                        assertEquals(null, prefs.streamGramPosition.first())
+                        assertFalse(prefs.setAddonOrder(listOf(local) + regular))
+                    } finally {
+                        every { settings.getBoolean("remember_addon_position", true) } returns true
+                        option.load(settings)
+                    }
                     assertEquals(1, prefs.streamGramPosition.first())
                     assertEquals(regular, prefs.installedAddonUrls.first())
                     assertFalse(store.data.first().toString().contains("private-account"))

@@ -14,6 +14,12 @@ Install the APK matching your TV: `arm64-v8a` (64-bit ARM), `armeabi-v7a` (32-bi
 4. Choose **Connect Telegram** on the phone. Enter your phone number with country code, the code Telegram sends and your two-step password if prompted. The phone page also offers Telegram's own login QR for a second device.
 5. Use the phone to add or switch accounts, reconnect, change preferences, or stop and restart the server. The selected account's addon is added automatically. After a stop, the phone page offers **Start server**. Switching off the TV integration shuts down both the server and pairing service and preserves saved settings.
 
+Enabling StreamGram shows three switches on this TV. All three default to on.
+
+- **Wait for Telegram at startup** lets the app wait up to 10 seconds for Telegram and the add-on. Turn it off to connect in the background on the next launch.
+- **Remember catalog order** saves the positions of StreamGram rows on Home. Turn it off to use their default order.
+- **Remember add-on position** saves the embedded add-on’s place in the list. Turn it off to append it after the installed add-ons.
+
 To manage an existing connection, open the same TV panel and scan the current QR. Each code lasts ten minutes. When it expires the TV shows a new code and the phone must pair again. Leaving the panel revokes access.
 
 ## Runtime and privacy

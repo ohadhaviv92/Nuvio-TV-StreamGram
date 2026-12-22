@@ -17,4 +17,8 @@
     <string name="sg_select">Select account</string>
     <string name="sg_waiting">Waiting for setup</string>
     <string name="sg_expires">Expires in %1$02d:%2$02d</string>
+    <string name="sg_wait_startup">Wait for Telegram at startup</string>
+    <string name="sg_wait_detail">Wait up to 10 seconds for Telegram and the add-on.</string>
+    <string name="sg_catalog_order">Remember catalog order</string>
+    <string name="sg_addon_position">Remember add-on position</string>
 </resources>

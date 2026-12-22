@@ -3,6 +3,7 @@ package com.nuvio.tv.data.local
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import com.nuvio.tv.streamgram.StreamGramOption
 import com.nuvio.tv.streamgram.StreamGramPolicy
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -67,7 +68,9 @@ class AddonPreferences @Inject constructor(
     }
 
     val streamGramPosition: Flow<Int?> = effectiveProfileIdFlow.flatMapLatest { pid ->
-        store(pid).data.map { it[streamGramPositionKey] }
+        combine(store(pid).data, StreamGramOption.RememberAddonPosition.enabled) { prefs, remember ->
+            if (remember) prefs[streamGramPositionKey] else null
+        }
     }.distinctUntilChanged()
 
     val installedAddonUrls: Flow<List<String>> = effectiveProfileIdFlow.flatMapLatest { pid ->
@@ -151,7 +154,9 @@ class AddonPreferences @Inject constructor(
         store().edit { preferences ->
             // A local-only move must persist even when the cloud order is unchanged.
             val position = urls.indexOfFirst(StreamGramPolicy::isLocalUrl)
-            if (position >= 0) preferences[streamGramPositionKey] = position
+            if (position >= 0 && StreamGramOption.RememberAddonPosition.enabled.value) {
+                preferences[streamGramPositionKey] = position
+            }
             val orderedUrls = urls.filterNot(StreamGramPolicy::isLocalUrl).map(::canonicalizeUrl)
             val currentUrls = getCurrentList(preferences).map(::canonicalizeUrl)
             if (orderedUrls == currentUrls) return@edit

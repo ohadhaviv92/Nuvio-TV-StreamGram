@@ -4,6 +4,8 @@ package com.nuvio.tv.ui.screens.settings
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,6 +24,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.R
 import com.nuvio.tv.core.qr.QrCodeGenerator
+import com.nuvio.tv.streamgram.StreamGramOption
 import com.nuvio.tv.streamgram.StreamGramHost
 import com.nuvio.tv.ui.theme.NuvioTheme
 import kotlinx.coroutines.*
@@ -45,39 +48,56 @@ internal fun StreamGramSettingsContent(initialFocusRequester: FocusRequester) {
                 modifier = Modifier.padding(top = NuvioTheme.spacing.xxs).focusRequester(initialFocusRequester)
             )
             if (enabled) {
-                if (phase == "running") {
+                val running = phase == "running"
+                if (running) {
                     val stopped = state.optBoolean("paused")
                     val ready = state.optBoolean("configured")
                     val connected = state.optBoolean("connected")
-                    Row(
-                        Modifier.fillMaxWidth().weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            StatusLine(stringResource(R.string.sg_server), when {
-                                stopped -> R.string.sg_stopped
-                                !ready -> R.string.sg_waiting
-                                else -> R.string.sg_running
-                            }, !stopped && ready)
-                            StatusLine(stringResource(R.string.sg_config), if (ready) R.string.sg_ready else R.string.sg_missing, ready)
-                            StatusLine("Telegram", when {
-                                connected -> R.string.sg_connected
-                                state.optBoolean("selectionRequired") -> R.string.sg_select
-                                else -> R.string.sg_disconnected
-                            }, connected)
-                        }
-                        SetupCode(state.optString("nonce"), Modifier.weight(1f))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        StatusLine(stringResource(R.string.sg_server), when {
+                            stopped -> R.string.sg_stopped
+                            !ready -> R.string.sg_waiting
+                            else -> R.string.sg_running
+                        }, !stopped && ready)
+                        StatusLine(stringResource(R.string.sg_config), if (ready) R.string.sg_ready else R.string.sg_missing, ready)
+                        StatusLine("Telegram", when {
+                            connected -> R.string.sg_connected
+                            state.optBoolean("selectionRequired") -> R.string.sg_select
+                            else -> R.string.sg_disconnected
+                        }, connected)
                     }
-                } else {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(stringResource(if (phase == "failed") R.string.sg_failed else R.string.sg_starting),
-                            style = MaterialTheme.typography.bodyMedium, color = NuvioTheme.colors.TextSecondary)
+                }
+                Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1.6f).verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
+                        OptionRow(StreamGramOption.WaitForConnection, R.string.sg_wait_startup, R.string.sg_wait_detail)
+                        OptionRow(StreamGramOption.RememberCatalogOrder, R.string.sg_catalog_order)
+                        OptionRow(StreamGramOption.RememberAddonPosition, R.string.sg_addon_position)
+                    }
+                    if (running) {
+                        SetupCode(state.optString("nonce"), Modifier.weight(1f))
+                    } else {
+                        Text(
+                            stringResource(if (phase == "failed") R.string.sg_failed else R.string.sg_starting),
+                            modifier = Modifier.weight(1f).padding(12.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = NuvioTheme.colors.TextSecondary
+                        )
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun OptionRow(option: StreamGramOption, title: Int, subtitle: Int? = null) {
+    val checked by option.enabled.collectAsStateWithLifecycle()
+    SettingsToggleRow(
+        title = stringResource(title),
+        subtitle = subtitle?.let { stringResource(it) },
+        checked = checked,
+        onToggle = option::toggle
+    )
 }
 
 @Composable
