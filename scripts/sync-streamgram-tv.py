@@ -3,6 +3,7 @@ import argparse
 import contextlib
 from copy import deepcopy
 from streamgram_channels import prerelease, select, version_order
+from streamgram_integration import verify, FORK_FILES
 import hashlib
 import json
 import re
@@ -98,6 +99,7 @@ def resume(tag):
     elif len(attempts) >= 2:
         raise RuntimeError(f"Automatic retry exhausted. Inspect APK build for {tag} and rerun manually.")
     else:
+        verify(sha, sha)
         dispatch(tag)
 
 
@@ -158,21 +160,18 @@ BOOTSTRAP = "4cb3e3492a1e17a911702e74926bedecd593edea"  # Nuvio 1.1.1
 BOT = ("git", "-c", "user.name=github-actions[bot]", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com")
 
 
-def restore_stable_integration(directory):
+def restore_stable_integration(directory, baseline):
     # A separate checkout keeps dev's newer Nuvio beta out of the stable APK.
     def git(*args):
         return run(*BOT, "-C", str(directory), *args)
 
     # Share the fork's integration, updater and trusted build workflows across both trees.
-    shared = [".github/workflows", ".gitignore", "streamgram", "STREAMGRAM-TV.md", "scripts/*streamgram*",
-              "scripts/test-tv-gateway.cjs", "app/src/*/java/com/nuvio/tv/streamgram/*.kt",
-              "app/src/main/cpp/streamgram", "app/src/main/res/values*/streamgram.xml",
-              "app/src/main/java/com/nuvio/tv/ui/screens/settings/StreamGramSettingsScreen.kt",
+    shared = [*FORK_FILES, ".gitignore", "STREAMGRAM-TV.md", "STREAMGRAM-STARTUP-AND-ORDERING.md",
               "app/src/*/java/com/nuvio/tv/updater/StreamGramUpdaterTest.kt"]
     for name in ("AbiSelector", "UpdateDownloadStore", "UpdateRepository", "ReleaseSelector",
                  "VersionUtils", "VersionUtilsTest", "ReleaseSelectorTest"):
         shared.append(f"app/src/*/java/com/nuvio/tv/updater/{name}.kt")
-    git("restore", "--source=dev", "--staged", "--worktree", "--", *shared)
+    git("restore", f"--source={baseline}", "--staged", "--worktree", "--", *shared)
     for source in (directory / "app/src").glob("*/java/**/*.kt"):
         text = source.read_text()
         if "import android.util.Log\n" in text:
@@ -282,7 +281,7 @@ def sync(apply):
     if not apply:
         print("Preview only. No changes.")
         return
-    publish_plan(pins, target_pins, separate, stable, stable_tag, original, version)
+    publish_plan(pins, target_pins, separate, stable, stable_tag, version)
 
 
 def verify_nuvio(tag):
@@ -293,50 +292,73 @@ def verify_nuvio(tag):
     return commit
 
 
-def publish_plan(pins, target_pins, separate, stable, stable_tag, original, version):
+def publish_plan(pins, target_pins, separate, stable, stable_tag, version):
     state = target_pins["tvSync"]
     target, code, channel = state["tag"], state["code"], state["channel"]
     commit = target_pins["nuvio"]["commit"]
     if run("git", "status", "--porcelain", "--untracked-files=no") or run("git", "branch", "--show-current") != BRANCH:
         raise ValueError("Expected a clean checkout of dev")
     message = f"Sync {channel} TV {version}"
-    if separate:
-        with tempfile.TemporaryDirectory() as tmp:
-            directory = Path(tmp) / "stable"
-            run("git", "worktree", "add", "--detach", str(directory), stable_tag or BOOTSTRAP)
-            try:
+    baseline = run("git", "rev-parse", "HEAD")
+    with candidate_tree(baseline) as dev:
+        if separate:
+            with candidate_tree(stable_tag or BOOTSTRAP) as directory:
                 base = stable["nuvio"]["commit"] if stable else BOOTSTRAP
                 if not stable_tag:
-                    run("git", "-C", str(directory), "apply", "--index",
-                        str(Path("streamgram/nuvio-1.1.1.patch").resolve()))
-                if base != commit:
-                    run("git", "merge-base", "--is-ancestor", base, commit)
-                    if not stable_tag:
-                        run(*BOT, "-C", str(directory), "commit", "-am", "Integrate StreamGram on Nuvio 1.1.1")
-                    with contextlib.chdir(directory):
-                        merge_nuvio(commit, CONFIG.read_text())
-                restore_stable_integration(directory)
-                (directory / PINS).write_text(json.dumps(target_pins, indent=2) + "\n")
-                config = directory / CONFIG
-                config.write_text(set_version(config.read_text(), code, version))
-                run(*BOT, "-C", str(directory), "commit", "-am", message)
-                revision = run("git", "-C", str(directory), "rev-parse", "HEAD")
-            finally:
-                run("git", "worktree", "remove", "--force", str(directory))
-        pins["tvSync"] = state
-    else:
-        if pins["nuvio"]["commit"] != commit:
-            run("git", "merge-base", "--is-ancestor", pins["nuvio"]["commit"], commit)
-            merge_nuvio(commit, original)
-        pins = target_pins
-        CONFIG.write_text(set_version(CONFIG.read_text(), code, version))
-        revision = "HEAD"
+                    bootstrap_stable(directory)
+                with contextlib.chdir(directory):
+                    merge_release(base, commit)
+                    restore_stable_integration(directory, baseline)
+                    revision = commit_candidate(target_pins, code, version, message)
+                verify(revision, baseline)
+            pins["tvSync"] = state
+            with contextlib.chdir(dev):
+                PINS.write_text(json.dumps(pins, indent=2) + "\n")
+                run(*BOT, "commit", "-am", message)
+                dev_revision = run("git", "rev-parse", "HEAD")
+        else:
+            with contextlib.chdir(dev):
+                merge_release(pins["nuvio"]["commit"], commit)
+                revision = commit_candidate(target_pins, code, version, message)
+            verify(revision, baseline)
+            dev_revision = revision
+
+        # Nothing touches dev, the remote or the release workflow until verification succeeds.
+        run("git", "push", "--atomic", "origin", f"{dev_revision}:refs/heads/{BRANCH}", f"{revision}:refs/tags/{target}")
+        run("git", "merge", "--ff-only", dev_revision)
+    dispatch(target)
+
+
+@contextlib.contextmanager
+def candidate_tree(ref):
+    with tempfile.TemporaryDirectory() as tmp:
+        directory = Path(tmp).resolve() / "candidate"
+        run("git", "worktree", "add", "--quiet", "--detach", str(directory), ref)
+        try:
+            yield directory
+        finally:
+            run("git", "worktree", "remove", "--force", str(directory))
+
+
+def bootstrap_stable(directory):
+    run("git", "-C", str(directory), "apply", "--index",
+        str(Path("streamgram/nuvio-1.1.1.patch").resolve()))
+    run(*BOT, "-C", str(directory), "commit", "-m", "Integrate StreamGram on Nuvio 1.1.1")
+
+
+def merge_release(base, commit):
+    if base != commit:
+        run("git", "merge-base", "--is-ancestor", base, commit)
+        merge_nuvio(commit, CONFIG.read_text())
+
+
+def commit_candidate(pins, code, version, message):
     PINS.write_text(json.dumps(pins, indent=2) + "\n")
-    run("git", "add", "--", str(PINS), str(CONFIG))
+    CONFIG.write_text(set_version(CONFIG.read_text(), code, version))
+    run("git", "add", "-u")
     run("git", "diff", "--cached", "--check")
     run(*BOT, "commit", "-m", message)
-    run("git", "push", "--atomic", "origin", f"HEAD:refs/heads/{BRANCH}", f"{revision}:refs/tags/{target}")
-    dispatch(target)
+    return run("git", "rev-parse", "HEAD")
 
 
 if __name__ == "__main__":

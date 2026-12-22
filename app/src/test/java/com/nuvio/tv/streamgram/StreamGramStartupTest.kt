@@ -10,6 +10,18 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StreamGramStartupTest {
+    @Test fun disabledWaitNeverBlocksOrRearmsOnLateConnection() = runTest {
+        val gate = StreamGramStartup()
+        gate.begin(this, 0, waitForConnection = false)
+        assertFalse(gate.pending.value)
+        gate.begin(this, 1, waitForConnection = true)
+        gate.serverReady(usable = true, connecting = true, connected = false)
+        assertFalse(gate.pending.value)
+        gate.addonLoaded(true)
+        gate.serverReady(true, false, true)
+        assertFalse(gate.pending.value)
+    }
+
     @Test fun deadlineIncludesAppStartupAndCannotRearm() = runTest {
         val gate = StreamGramStartup()
         gate.begin(this, 3000)

@@ -201,7 +201,15 @@ class Watcher(unittest.TestCase):
         git("init", "-q", "-b", watch.BRANCH)
         git("init", "-q", "--bare", "remote.git")
         git("remote", "add", "origin", "remote.git")
-        git("add", "app", "streamgram")
+        # Exercise the real verifier against the minimal repository, including rejection.
+        Path("streamgram/integration-manifest.json").write_text(json.dumps({
+            "app": {"Startup.kt": ["host.beginStartup()"]}
+        }))
+        hook = Path("app/Startup.kt")
+        hook.write_text("host.beginStartup()\n")
+        Path(".github/workflows").mkdir(parents=True)
+        Path(".github/workflows/build.yml").write_text("fork workflow")
+        git("add", "app", "streamgram", ".github")
         git("-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "-qm", "upstream")
         pins = json.loads(watch.PINS.read_text())
         pins["nuvio"]["commit"] = git("rev-parse", "HEAD")
@@ -212,6 +220,20 @@ class Watcher(unittest.TestCase):
         with patch.object(watch, "run", self.mock_gh), patch.object(watch, "fetch_pin", return_value=pin) as fetch:
             watch.sync(False)
             self.assertEqual(git("diff"), "")
+            before = git("rev-parse", "HEAD")
+            with watch.candidate_tree(before) as upstream:
+                (upstream / hook).write_text("// host.beginStartup()\n")
+                git("-C", str(upstream), "-c", "user.name=test", "-c", "user.email=test@example.org",
+                    "commit", "-qam", "remove required hook")
+                broken = git("-C", str(upstream), "rev-parse", "HEAD")
+            target = json.loads(watch.PINS.read_text())
+            target["nuvio"]["commit"] = broken
+            target["tvSync"] = {"tag": "broken", "code": 168, "channel": "beta"}
+            with self.assertRaisesRegex(ValueError, "Startup.kt: missing host.beginStartup"):
+                watch.publish_plan(pins, target, False, None, None, "1.1.0-beta.10")
+            self.assertEqual(git("rev-parse", "HEAD"), before)
+            self.assertEqual(git("--git-dir=remote.git", "for-each-ref"), "")
+            self.assertFalse(any(call[1] == "workflow" for call in self.calls))
             watch.sync(True)
             fetch.assert_called_with(release(4))
             tag = "streamgram-tv-v1.1.0-beta.10+sg.1.4.0-beta.1.build.168"

@@ -28,8 +28,10 @@ object StreamGramHost {
 
     // Called once in the UI process, independent of activity and profile changes.
     fun beginStartup(launchedAt: Long) {
-        if (!enabled || !StreamGramOption.WaitForConnection.enabled.value) return
-        startup.begin(scope, android.os.SystemClock.elapsedRealtime() - launchedAt)
+        if (!enabled) return
+        startup.begin(scope, android.os.SystemClock.elapsedRealtime() - launchedAt,
+            waitForConnection = StreamGramOption.WaitForConnection.enabled.value)
+        if (!startupPending.value) return
         scope.launch {
             if (!hasSavedAccount()) startup.finish()
         }

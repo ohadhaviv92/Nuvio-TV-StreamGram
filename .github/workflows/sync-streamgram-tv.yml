@@ -31,6 +31,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - name: Check dev and reconstruct Stable integration
+        run: python3 scripts/test-streamgram-integration.py
       - name: Test release selection and version updates
         run: python3 scripts/test-sync-streamgram-tv.py
       - name: Select Stable and Beta sources and dispatch the next configured APK

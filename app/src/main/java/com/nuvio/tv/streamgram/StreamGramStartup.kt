@@ -16,9 +16,10 @@ internal class StreamGramStartup {
     private var started = false
 
     @Synchronized
-    fun begin(scope: CoroutineScope, elapsedMs: Long) {
+    fun begin(scope: CoroutineScope, elapsedMs: Long, waitForConnection: Boolean = true) {
         if (started) return
         started = true
+        if (!waitForConnection) return
         val remaining = 10_000L - elapsedMs
         if (remaining <= 0) return
         waiting.value = true

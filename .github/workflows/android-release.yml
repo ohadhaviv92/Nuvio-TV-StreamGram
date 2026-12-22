@@ -45,6 +45,8 @@ jobs:
         with:
           packages: platform-tools
       - uses: gradle/actions/setup-gradle@v6
+      - name: Verify StreamGram integration before signing
+        run: python3 scripts/streamgram_integration.py
       - name: Configure private build inputs
         env:
           SG_PROPERTIES: ${{ secrets.NUVIO_TV_LOCAL_PROPERTIES_BASE64 }}
@@ -87,7 +89,7 @@ jobs:
             python3 native/usenet/scripts/check_prebuilts.py
           fi
       - name: Test and build signed APKs
-        run: ./gradlew :app:testFullReleaseUnitTest --tests 'com.nuvio.tv.streamgram.*' --tests 'com.nuvio.tv.updater.*' --tests 'com.nuvio.tv.data.repository.AddonManifestPlaceholderTest' :app:assembleFullRelease :app:assembleFullReleaseAndroidTest --console=plain --stacktrace
+        run: ./gradlew :app:testFullReleaseUnitTest --tests 'com.nuvio.tv.streamgram.*' --tests 'com.nuvio.tv.updater.*' --tests 'com.nuvio.tv.core.sync.HomeCatalogSyncSupportTest' --tests 'com.nuvio.tv.data.repository.AddonManifestPlaceholderTest' :app:assembleFullRelease :app:assembleFullReleaseAndroidTest --console=plain --stacktrace
       - name: Verify packaged resources and signatures
         run: python3 scripts/package-streamgram-tv.py
       - uses: actions/upload-artifact@v6

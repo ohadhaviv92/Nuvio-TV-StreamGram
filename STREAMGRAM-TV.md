@@ -62,6 +62,22 @@ For a configured local build, copy `streamgram.env.example` to ignored `streamgr
 
 Preparation downloads only checksum-verified archives. All runtime files, licenses, dependency inventory, and checksums are packaged as assets; no dependencies are downloaded at app runtime. Output APKs and build metadata are collected under `build/streamgram-tv/dist`.
 
+## Protecting the integration during upstream updates
+
+The [portable implementation plan](STREAMGRAM-STARTUP-AND-ORDERING.md) maps the startup, ordering, playback and release responsibilities. The [integration manifest](streamgram/integration-manifest.json) lists the required connections in this fork. Each file lists required source fragments. A nested list allows equivalent implementations on different Nuvio versions.
+
+The watcher reconstructs the Stable bootstrap and checks dev on every run. It prepares each update in a temporary Git worktree and verifies the candidate commit against the original fork before pushing. A missing connection or unexpected change to a fork-owned file stops the push. The release workflow repeats source verification before loading signing inputs. Android tests, packaging checks and emulator smoke tests run after the push and must pass before publication.
+
+From a full checkout, run these checks against committed revisions with Python 3.12.
+
+```sh
+python3 scripts/streamgram_integration.py
+python3 scripts/test-streamgram-integration.py
+python3 scripts/test-sync-streamgram-tv.py
+```
+
+If a check fails, inspect the reported host file and port the corresponding call. Keep the older [Stable patch](streamgram/nuvio-1.1.1.patch) and the manifest in sync with intentional changes. Re-run the checks before retrying. A preview checks the source selection and the existing integrations. Only an applied update builds the proposed merge.
+
 ## Hourly release sync
 
 **Sync Nuvio TV and StreamGram releases** runs on `dev` at minute 17 of each hour (UTC). It checks published versions, including prereleases, from `NuvioMedia/NuvioTV` and `ohadhaviv92/streamgram`. Manual runs default to preview. Clear **preview** to apply updates.

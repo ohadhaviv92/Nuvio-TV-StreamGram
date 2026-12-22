@@ -10,6 +10,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import android.content.Intent
 import android.graphics.Bitmap
+import com.nuvio.tv.core.player.ExternalPlaybackKeepAliveService
 
 @RunWith(AndroidJUnit4::class)
 class StreamGramSmokeTest {
@@ -46,7 +47,20 @@ class StreamGramSmokeTest {
             delay(2000)
             withTimeout(180000) {StreamGramHost.state.first {it.optString("phase")=="running"}}
             assertEquals("persistent",sentinel.readText())
+
+            // Leave only the external player service as owner beyond the idle shutdown delay.
+            val nonce = StreamGramHost.state.value.getString("nonce")
+            instrumentation.runOnMainSync { ExternalPlaybackKeepAliveService.start(context) }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync { activity?.finish(); StreamGramHost.release(owner) }
+            withTimeout(10000) { while (activity?.isDestroyed != true) delay(100) }
+            delay(4000)
+            assertEquals("running", StreamGramHost.state.value.optString("phase"))
+            assertEquals(nonce, StreamGramHost.state.value.getString("nonce"))
+            instrumentation.runOnMainSync { ExternalPlaybackKeepAliveService.stop(context) }
+            withTimeout(10000) { StreamGramHost.state.first { it.optString("phase") == "stopped" } }
         } finally {
+            ExternalPlaybackKeepAliveService.stop(context)
             sentinel.delete()
             instrumentation.runOnMainSync {activity?.finish();StreamGramHost.setEnabled(false);StreamGramHost.release(owner)}
         }
