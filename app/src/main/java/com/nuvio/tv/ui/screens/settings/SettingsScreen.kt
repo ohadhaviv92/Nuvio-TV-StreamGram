@@ -105,6 +105,7 @@ import kotlin.math.roundToInt
 
 private enum class IntegrationSettingsSection {
     Hub,
+    StreamGram,
     Debrid,
     Tmdb,
     MdbList,
@@ -1066,12 +1067,14 @@ private fun IntegrationSettingsContent(
     animeSkipFocusRequester: FocusRequester,
     autoFocusEnabled: Boolean
 ) {
+    val streamGramFocusRequester = remember { FocusRequester() }
     BackHandler(enabled = selectedSection != IntegrationSettingsSection.Hub) {
         onSelectSection(IntegrationSettingsSection.Hub)
     }
     val hubEntryFocusRequester = when (hubReturnSection) {
         IntegrationSettingsSection.Hub ->
             initialFocusRequester ?: hubFocusRequester
+        IntegrationSettingsSection.StreamGram -> streamGramFocusRequester
         IntegrationSettingsSection.Debrid -> debridFocusRequester
         IntegrationSettingsSection.Tmdb -> tmdbFocusRequester
         IntegrationSettingsSection.MdbList -> mdbListFocusRequester
@@ -1085,6 +1088,7 @@ private fun IntegrationSettingsContent(
         if (!autoFocusEnabled) return@LaunchedEffect
         val requester = when (selectedSection) {
             IntegrationSettingsSection.Hub -> hubEntryFocusRequester
+            IntegrationSettingsSection.StreamGram -> streamGramFocusRequester
             IntegrationSettingsSection.Debrid -> debridFocusRequester
             IntegrationSettingsSection.Tmdb -> tmdbFocusRequester
             IntegrationSettingsSection.MdbList -> mdbListFocusRequester
@@ -1126,6 +1130,17 @@ private fun IntegrationSettingsContent(
                                     } else {
                                         Modifier
                                     }
+                                )
+                            }
+                            item(key = "integration_hub_streamgram") {
+                                SettingsActionRow(
+                                    title = "StreamGram",
+                                    subtitle = stringResource(R.string.sg_subtitle),
+                                    leadingIcon = Icons.Default.Link,
+                                    onClick = { onSelectSection(IntegrationSettingsSection.StreamGram) },
+                                    modifier = if (hubEntryTargetSection == IntegrationSettingsSection.StreamGram) {
+                                        Modifier.focusRequester(hubEntryFocusRequester)
+                                    } else Modifier
                                 )
                             }
                             item(key = "integration_hub_tmdb") {
@@ -1173,6 +1188,8 @@ private fun IntegrationSettingsContent(
                 }
             }
         }
+
+        IntegrationSettingsSection.StreamGram -> StreamGramSettingsContent(streamGramFocusRequester)
 
         IntegrationSettingsSection.Debrid -> {
             DebridSettingsContent(

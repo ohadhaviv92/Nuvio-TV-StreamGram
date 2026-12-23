@@ -2,6 +2,9 @@ package com.nuvio.tv.data.local
 
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import com.nuvio.tv.streamgram.StreamGramOption
+import com.nuvio.tv.streamgram.StreamGramPolicy
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.nuvio.tv.core.profile.ProfileManager
@@ -44,6 +47,7 @@ class AddonPreferences @Inject constructor(
     }.distinctUntilChanged()
 
     private val gson = Gson()
+    private val streamGramPositionKey = intPreferencesKey("streamgram_position")
     private val orderedUrlsKey = stringPreferencesKey("installed_addon_urls_ordered")
     private val legacyUrlsKey = stringSetPreferencesKey("installed_addon_urls")
     private val userSetNamesKey = stringPreferencesKey("addon_user_set_names")
@@ -62,6 +66,12 @@ class AddonPreferences @Inject constructor(
         }
         return cleanPath + query
     }
+
+    val streamGramPosition: Flow<Int?> = effectiveProfileIdFlow.flatMapLatest { pid ->
+        combine(store(pid).data, StreamGramOption.RememberOrder.enabled) { prefs, remember ->
+            if (remember) prefs[streamGramPositionKey] else null
+        }
+    }.distinctUntilChanged()
 
     val installedAddonUrls: Flow<List<String>> = effectiveProfileIdFlow.flatMapLatest { pid ->
         factory.get(pid, FEATURE).data.map { preferences ->
@@ -102,6 +112,7 @@ class AddonPreferences @Inject constructor(
         store().edit { preferences ->
             val current = getCurrentList(preferences)
             val normalizedUrl = canonicalizeUrl(url)
+            if (com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(normalizedUrl)) return@edit
             if (current.any { canonicalizeUrl(it).equals(normalizedUrl, ignoreCase = true) }) return@edit
             preferences[orderedUrlsKey] = gson.toJson(current + normalizedUrl)
             val states = getCurrentEnabledStates(preferences).toMutableMap()
@@ -141,7 +152,12 @@ class AddonPreferences @Inject constructor(
             if (active != null && !active.isPrimary && active.usesPrimaryAddons) return false
         var changed = false
         store().edit { preferences ->
-            val orderedUrls = urls.map(::canonicalizeUrl)
+            // A local-only move must persist even when the cloud order is unchanged.
+            val position = urls.indexOfFirst(StreamGramPolicy::isLocalUrl)
+            if (position >= 0 && StreamGramOption.RememberOrder.enabled.value) {
+                preferences[streamGramPositionKey] = position
+            }
+            val orderedUrls = urls.filterNot(StreamGramPolicy::isLocalUrl).map(::canonicalizeUrl)
             val currentUrls = getCurrentList(preferences).map(::canonicalizeUrl)
             if (orderedUrls == currentUrls) return@edit
             preferences[orderedUrlsKey] = gson.toJson(orderedUrls)

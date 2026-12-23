@@ -1,5 +1,7 @@
 package com.nuvio.tv.data.remote.supabase
 
+import com.nuvio.tv.streamgram.forStreamGramCloudSync
+import com.nuvio.tv.streamgram.StreamGramPolicy
 import com.nuvio.tv.core.auth.AuthManager
 import com.nuvio.tv.core.sync.SyncClientIdentity
 import com.nuvio.tv.core.sync.library.LIBRARY_MUTATION_BATCH_SIZE
@@ -88,7 +90,7 @@ class SupabaseLibrarySyncRemoteDataSource @Inject constructor(
             val params = buildJsonObject {
                 put(
                     "p_items",
-                    json.encodeToJsonElement(batch.map(SavedLibraryItem::toMutationDto))
+                    json.encodeToJsonElement(batch.map { it.forStreamGramCloudSync() }.map(SavedLibraryItem::toMutationDto))
                 )
                 put("p_profile_id", profileId)
                 putSyncOriginClientId(syncClientIdentity)
@@ -216,7 +218,7 @@ private fun LibraryRemoteFields.toSavedLibraryItem(): SavedLibraryItem {
         releaseInfo = releaseInfo,
         imdbRating = imdbRating,
         genres = genres,
-        addonBaseUrl = addonBaseUrl,
+        addonBaseUrl = StreamGramPolicy.cloudUrl(addonBaseUrl),
         addedAt = addedAt
     )
 }
@@ -233,7 +235,7 @@ private fun SavedLibraryItem.toMutationDto(): LibraryMutationDto {
         releaseInfo = releaseInfo,
         imdbRating = imdbRating,
         genres = genres,
-        addonBaseUrl = addonBaseUrl,
+        addonBaseUrl = StreamGramPolicy.cloudUrl(addonBaseUrl),
         addedAt = addedAt
     )
 }

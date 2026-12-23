@@ -1,5 +1,7 @@
 package com.nuvio.tv
 
+import android.app.Activity
+import android.os.Bundle
 import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
@@ -83,9 +85,24 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onCreate() {
+        val launchedAt = android.os.SystemClock.elapsedRealtime()
         // Before super.onCreate(): Hilt creates injected services there, and the budget is read once.
         MemoryBudget.init(this)
         super.onCreate()
+        val processName = (getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).runningAppProcesses
+            ?.firstOrNull { it.pid == android.os.Process.myPid() }?.processName
+        if (processName?.endsWith(":streamgram") == true) return
+        com.nuvio.tv.streamgram.StreamGramHost.init(this)
+        com.nuvio.tv.streamgram.StreamGramHost.beginStartup(launchedAt)
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(activity: Activity) { com.nuvio.tv.streamgram.StreamGramHost.acquire(activity, activity) }
+            override fun onActivityStopped(activity: Activity) { com.nuvio.tv.streamgram.StreamGramHost.release(activity) }
+            override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        })
         SentryInitializer.start(this, sentrySettingsDataStore)
         PluginRuntimeHooks.onApplicationCreate(this)
         androidTvChannelSyncService.start()

@@ -75,3 +75,5 @@ else()
     endif()
     target_link_libraries(dovi_bridge ${log-lib})
 endif()
+
+add_subdirectory(streamgram)

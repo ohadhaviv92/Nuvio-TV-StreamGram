@@ -1,5 +1,7 @@
 package com.nuvio.tv.core.sync
 
+import com.nuvio.tv.streamgram.EMBEDDED_STREAMGRAM_ID
+import com.nuvio.tv.streamgram.withEmbeddedAddon
 import com.nuvio.tv.domain.model.Addon
 import com.nuvio.tv.domain.model.AddonResource
 import com.nuvio.tv.domain.model.CatalogDescriptor
@@ -11,6 +13,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HomeCatalogSyncSupportTest {
+
+    @Test
+    fun restoresLocalPositionsAcrossRemoteRefresh() {
+        val live = homeCatalogKey(EMBEDDED_STREAMGRAM_ID, "tv", "telegram_live")
+        val folders = homeCatalogKey(EMBEDDED_STREAMGRAM_ID, "series", "telegram_folders")
+        val local = listOf(live, "a", "b", folders, "c")
+        assertEquals(
+            listOf(live, "b", "a", folders, "c"),
+            listOf("b", "a", "c").withLocalCatalogKeys(local)
+        )
+        val addons = listOf("a", "b")
+        assertEquals(listOf("a", "local", "b"), addons.withEmbeddedAddon("local", 1))
+        assertEquals(listOf("local", "a", "b"), addons.withEmbeddedAddon("local", 0))
+        assertEquals(addons + "local", addons.withEmbeddedAddon("local", null))
+        assertEquals(addons + "local", addons.withEmbeddedAddon("local", 9))
+    }
 
     @Test
     fun `manifest case is synced while old order disabled flags and titles survive`() {

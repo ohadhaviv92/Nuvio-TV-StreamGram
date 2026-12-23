@@ -252,6 +252,7 @@ class AddonManifestPlaceholderTest {
         }
 
         val preferences = mockk<AddonPreferences>()
+        every { preferences.streamGramPosition } returns flowOf(null)
         every { preferences.installedAddonUrls } returns flowOf(listOf(addonUrl))
         every { preferences.userSetNames } returns userSetNames
         every { preferences.addonEnabledStates } returns flowOf(emptyMap())

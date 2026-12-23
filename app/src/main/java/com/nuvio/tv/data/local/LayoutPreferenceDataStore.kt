@@ -1,5 +1,6 @@
 package com.nuvio.tv.data.local
 
+import com.nuvio.tv.streamgram.StreamGramOption
 import android.util.Log
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -15,8 +16,8 @@ import com.nuvio.tv.core.sync.SyncHomeCatalogPayload
 import com.nuvio.tv.core.sync.buildHomeCatalogSyncPayload
 import com.nuvio.tv.core.sync.homeCatalogKey
 import com.nuvio.tv.core.sync.homeCollectionKey
-import com.nuvio.tv.core.sync.withLocalServerKeys
-import com.nuvio.tv.data.mediaserver.ServerCatalog
+import com.nuvio.tv.core.sync.withLocalCatalogKeys
+import com.nuvio.tv.core.sync.isLocalCatalogKey
 import com.nuvio.tv.domain.model.Addon
 import com.nuvio.tv.domain.model.CardDepthStyle
 import com.nuvio.tv.domain.model.CardDepthSurface
@@ -35,6 +36,8 @@ import com.nuvio.tv.domain.model.HomeImdbRatingsVisibility
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import com.nuvio.tv.streamgram.withCatalogPreference
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -203,8 +206,8 @@ class LayoutPreferenceDataStore @Inject constructor(
         val profile = profileManager.profiles.value.find { it.id == pid }
         val usePrimary = profile != null && !profile.isPrimary && profile.usesPrimaryAddons
         val effectivePid = if (usePrimary) 1 else pid
-        factory.get(effectivePid, FEATURE).data.map { prefs ->
-            parseCatalogKeys(prefs.getStringOrMigrateSet(homeCatalogOrderKeysKey))
+        combine(factory.get(effectivePid, FEATURE).data, StreamGramOption.RememberOrder.enabled) { prefs, remember ->
+            parseCatalogKeys(prefs.getStringOrMigrateSet(homeCatalogOrderKeysKey)).withCatalogPreference(remember)
         }
     }
 
@@ -539,6 +542,7 @@ class LayoutPreferenceDataStore @Inject constructor(
 
     suspend fun setHomeCatalogOrderKeys(keys: List<String>) {
         val normalizedKeys = normalizeCatalogOrderKeys(keys)
+            .withCatalogPreference(StreamGramOption.RememberOrder.enabled.value)
         store().edit { prefs ->
             if (normalizedKeys.isEmpty()) {
                 prefs.remove(homeCatalogOrderKeysKey)
@@ -926,9 +930,9 @@ class LayoutPreferenceDataStore @Inject constructor(
 
         store().edit { prefs ->
             val local = readHomeCatalogSettingsState(prefs)
-            val orderKeys = remoteOrderKeys.withLocalServerKeys(local.orderKeys)
-            val disabledKeys = remoteDisabledKeys + local.disabledKeys.filter(ServerCatalog::isServerKey)
-            val titles = remoteTitles + local.customTitles.filterKeys(ServerCatalog::isServerKey)
+            val orderKeys = remoteOrderKeys.withLocalCatalogKeys(local.orderKeys)
+            val disabledKeys = remoteDisabledKeys + local.disabledKeys.filter(::isLocalCatalogKey)
+            val titles = remoteTitles + local.customTitles.filterKeys(::isLocalCatalogKey)
             prefs[hideUnreleasedContentKey] = payload.hideUnreleasedContent
             if (orderKeys.isNotEmpty()) {
                 prefs[homeCatalogOrderKeysKey] = gson.toJson(orderKeys)
@@ -950,7 +954,8 @@ class LayoutPreferenceDataStore @Inject constructor(
 
     private fun readHomeCatalogSettingsState(prefs: Preferences): LocalHomeCatalogSettingsState {
         return LocalHomeCatalogSettingsState(
-            orderKeys = parseCatalogKeys(prefs.getStringOrMigrateSet(homeCatalogOrderKeysKey)),
+            orderKeys = parseCatalogKeys(prefs.getStringOrMigrateSet(homeCatalogOrderKeysKey))
+                .withCatalogPreference(StreamGramOption.RememberOrder.enabled.value),
             disabledKeys = parseCatalogKeys(prefs.getStringOrMigrateSet(disabledHomeCatalogKeysKey)).toSet(),
             customTitles = parseCustomTitles(prefs.getStringOrMigrateSet(customCatalogTitlesKey)),
             hideUnreleasedContent = prefs[hideUnreleasedContentKey] ?: false

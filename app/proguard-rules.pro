@@ -151,3 +151,10 @@
 
 -dontwarn java.beans.ConstructorProperties
 -dontwarn java.beans.Transient
+
+# JNI entry point and disposable embedded runtime host.
+-keep class com.nuvio.tv.streamgram.StreamGramService { *; }
+-keep class com.nuvio.tv.streamgram.StreamGramHost { *; }
+-keep class com.nuvio.tv.streamgram.StreamGramPolicy { *; }
+# AndroidJUnitRunner in the separately optimized test APK calls this shared dependency.
+-keep class androidx.tracing.** { *; }

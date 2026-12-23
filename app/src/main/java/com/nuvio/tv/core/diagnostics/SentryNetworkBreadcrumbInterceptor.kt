@@ -11,7 +11,7 @@ import java.io.IOException
 class SentryNetworkBreadcrumbInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        if (!Sentry.isEnabled()) return chain.proceed(request)
+        if (request.url.host == "127.0.0.1" || !Sentry.isEnabled()) return chain.proceed(request)
 
         val startedAtNs = System.nanoTime()
         try {
