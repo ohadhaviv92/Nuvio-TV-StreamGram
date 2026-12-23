@@ -1,6 +1,6 @@
 package com.nuvio.tv.core.sync
 
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import com.nuvio.tv.core.sync.library.LIBRARY_DELTA_PAGE_SIZE
 import com.nuvio.tv.core.sync.library.LIBRARY_SNAPSHOT_PAGE_SIZE
 import com.nuvio.tv.core.sync.library.LibrarySyncLocalStore

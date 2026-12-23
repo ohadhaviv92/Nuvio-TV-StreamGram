@@ -1,0 +1,631 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index bc5add087..9a84e4e38 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -132,8 +132,9 @@ android {
+
+     defaultConfig {
+-        applicationId = "com.nuvio.tv"
++        applicationId = "com.shontimedia.nuvio.streamgram.tv"
+         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+         minSdk = 24
+         targetSdk = 36
++        externalNativeBuild { cmake { arguments("-DANDROID_STL=c++_shared"); abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") } }
+         versionCode = 1081
+         versionName = "1.1.1"
+@@ -177,7 +178,9 @@ android {
+         buildConfigField("String", "SENTRY_DSN", buildConfigString(sentryDsn))
+
++        buildConfigField("boolean", "STREAMGRAM_CONFIGURED", (env("STREAMGRAM_BUNDLE_CREDENTIALS") == "1").toString())
++
+         // In-app updater (GitHub Releases)
+-        buildConfigField("String", "GITHUB_OWNER", "\"NuvioMedia\"")
+-        buildConfigField("String", "GITHUB_REPO", "\"NuvioTV\"")
++        buildConfigField("String", "GITHUB_OWNER", "\"ohadhaviv92\"")
++        buildConfigField("String", "GITHUB_REPO", "\"Nuvio-TV-StreamGram\"")
+     }
+
+@@ -205,11 +208,5 @@ android {
+     }
+
+-    if (enableDoviNative) {
+-        externalNativeBuild {
+-            cmake {
+-                path = file("src/main/cpp/CMakeLists.txt")
+-            }
+-        }
+-    }
++    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
+
+     signingConfigs {
+@@ -306,6 +303,6 @@ android {
+             isEnable = !buildingAppBundle
+             reset()
+-            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+-            isUniversalApk = true
++            include("armeabi-v7a", "arm64-v8a", "x86_64")
++            isUniversalApk = false
+         }
+     }
+@@ -330,4 +327,7 @@ android {
+         }
+     }
++    // Keep portable dependency dotfiles included in the resource integrity inventory.
++    androidResources { ignoreAssetsPattern = "!.svn:!.git:!CVS:!thumbs.db:!picasa.ini:!*~" }
++
+     buildFeatures {
+         compose = true
+@@ -338,4 +338,6 @@ android {
+         getByName("main") {
+             jniLibs.srcDirs("src/main/jniLibs")
++            assets.srcDir(rootProject.file("build/streamgram-tv/generated/assets"))
++            jniLibs.srcDir(rootProject.file("build/streamgram-tv/generated/jniLibs"))
+         }
+     }
+@@ -358,4 +360,6 @@ android {
+     }
+
++    testBuildType = "release"
++
+     testOptions {
+         unitTests.isReturnDefaultValues = true
+@@ -608,2 +612,13 @@ dependencies {
+     debugImplementation(libs.androidx.compose.ui.test.manifest)
+ }
++
++
++// Preparation is explicit so builds cannot silently change the credential variant.
++tasks.named("preBuild").configure {
++    doFirst {
++        val metadata = rootProject.file("build/streamgram-tv/generated/assets/streamgram/build.json")
++        check(metadata.exists()) { "Run python3 scripts/prepare-streamgram-tv.py first" }
++        val configured = metadata.readText().contains("\"configured\": true")
++        check(configured == (env("STREAMGRAM_BUNDLE_CREDENTIALS") == "1")) { "Reprepare StreamGram for this credential variant" }
++    }
++}
+diff --git a/app/proguard-rules.pro b/app/proguard-rules.pro
+index 4d767c912..162dfda82 100644
+--- a/app/proguard-rules.pro
++++ b/app/proguard-rules.pro
+@@ -151,3 +151,10 @@
+
+ -dontwarn java.beans.ConstructorProperties
+--dontwarn java.beans.Transient
+\ No newline at end of file
++-dontwarn java.beans.Transient
++
++# JNI entry point and disposable embedded runtime host.
++-keep class com.nuvio.tv.streamgram.StreamGramService { *; }
++-keep class com.nuvio.tv.streamgram.StreamGramHost { *; }
++-keep class com.nuvio.tv.streamgram.StreamGramPolicy { *; }
++# AndroidJUnitRunner in the separately optimized test APK calls this shared dependency.
++-keep class androidx.tracing.** { *; }
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index df93d3b55..c0aca2599 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -37,5 +37,5 @@
+         android:banner="@mipmap/banner"
+         android:icon="@mipmap/ic_launcher"
+-        android:label="@string/app_name"
++        android:label="@string/streamgram_app_name"
+         android:largeHeap="true"
+         android:extractNativeLibs="true"
+@@ -52,4 +52,6 @@
+             android:value="true" />
+
++        <service android:name=".streamgram.StreamGramService" android:process=":streamgram" android:exported="false" android:stopWithTask="true" />
++
+         <provider
+             android:name="androidx.core.content.FileProvider"
+@@ -112,5 +114,5 @@
+             android:exported="true"
+             android:icon="@mipmap/ic_launcher"
+-            android:label="@string/app_name"
++            android:label="@string/streamgram_app_name"
+             android:launchMode="singleTop"
+             android:theme="@style/Theme.MyApplication.Launcher">
+@@ -129,5 +131,5 @@
+             android:exported="true"
+             android:icon="@mipmap/ic_launcher_arctic_blue"
+-            android:label="@string/app_name"
++            android:label="@string/streamgram_app_name"
+             android:launchMode="singleTop"
+             android:theme="@style/Theme.MyApplication.Launcher">
+@@ -146,5 +148,5 @@
+             android:exported="true"
+             android:icon="@mipmap/ic_launcher_emerald"
+-            android:label="@string/app_name"
++            android:label="@string/streamgram_app_name"
+             android:launchMode="singleTop"
+             android:theme="@style/Theme.MyApplication.Launcher">
+@@ -163,5 +165,5 @@
+             android:exported="true"
+             android:icon="@mipmap/ic_launcher_rose_gold"
+-            android:label="@string/app_name"
++            android:label="@string/streamgram_app_name"
+             android:launchMode="singleTop"
+             android:theme="@style/Theme.MyApplication.Launcher">
+@@ -180,5 +182,5 @@
+             android:exported="true"
+             android:icon="@mipmap/ic_launcher_copper"
+-            android:label="@string/app_name"
++            android:label="@string/streamgram_app_name"
+             android:launchMode="singleTop"
+             android:theme="@style/Theme.MyApplication.Launcher">
+@@ -197,5 +199,5 @@
+             android:exported="true"
+             android:icon="@mipmap/ic_launcher_graphite"
+-            android:label="@string/app_name"
++            android:label="@string/streamgram_app_name"
+             android:launchMode="singleTop"
+             android:theme="@style/Theme.MyApplication.Launcher">
+diff --git a/app/src/main/cpp/CMakeLists.txt b/app/src/main/cpp/CMakeLists.txt
+index 272ed9d0d..8b9070191 100644
+--- a/app/src/main/cpp/CMakeLists.txt
++++ b/app/src/main/cpp/CMakeLists.txt
+@@ -76,2 +76,4 @@ else()
+     target_link_libraries(dovi_bridge ${log-lib})
+ endif()
++
++add_subdirectory(streamgram)
+diff --git a/app/src/main/java/com/nuvio/tv/MainActivity.kt b/app/src/main/java/com/nuvio/tv/MainActivity.kt
+index 349a4f389..89603457a 100644
+--- a/app/src/main/java/com/nuvio/tv/MainActivity.kt
++++ b/app/src/main/java/com/nuvio/tv/MainActivity.kt
+@@ -441,4 +441,5 @@ open class MainActivity : ComponentActivity() {
+
+             val activeProfileId by profileManager.activeProfileId.collectAsState()
++            val waitingForTelegram by com.nuvio.tv.streamgram.StreamGramHost.startupPending.collectAsState()
+             val startupSplashEnabled by profileManager.startupSplashEnabled.collectAsState()
+             val startupLoadingState = remember(activeProfileId, startupSession) { StartupLoadingState() }
+@@ -737,5 +738,7 @@ open class MainActivity : ComponentActivity() {
+                     // Wrap everything in a Box. This prevents any black flash between
+                     // profile selection and the home content
+-                    Box(modifier = Modifier.fillMaxSize()) {
++                    Box(modifier = Modifier.fillMaxSize().onPreviewKeyEvent {
++                        waitingForTelegram && it.key != Key.Back
++                    }) {
+
+                     var startupDestination = StartupDestination.Loading
+@@ -1248,5 +1251,5 @@ open class MainActivity : ComponentActivity() {
+                         }
+                     }
+-                    val showSplash = shouldShowStartupSplash(
++                    val showSplash = waitingForTelegram || shouldShowStartupSplash(
+                         enabled = startupSplashEnabled,
+                         complete = startupLoadingState.complete,
+diff --git a/app/src/main/java/com/nuvio/tv/NuvioApplication.kt b/app/src/main/java/com/nuvio/tv/NuvioApplication.kt
+index 05066d802..d7258b232 100644
+--- a/app/src/main/java/com/nuvio/tv/NuvioApplication.kt
++++ b/app/src/main/java/com/nuvio/tv/NuvioApplication.kt
+@@ -1,4 +1,6 @@
+ package com.nuvio.tv
+
++import android.app.Activity
++import android.os.Bundle
+ import android.app.ActivityManager
+ import android.app.Application
+@@ -84,7 +86,22 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
+     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+     override fun onCreate() {
++        val launchedAt = android.os.SystemClock.elapsedRealtime()
+         // Before super.onCreate(): Hilt creates injected services there, and the budget is read once.
+         MemoryBudget.init(this)
+         super.onCreate()
++        val processName = (getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).runningAppProcesses
++            ?.firstOrNull { it.pid == android.os.Process.myPid() }?.processName
++        if (processName?.endsWith(":streamgram") == true) return
++        com.nuvio.tv.streamgram.StreamGramHost.init(this)
++        com.nuvio.tv.streamgram.StreamGramHost.beginStartup(launchedAt)
++        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
++            override fun onActivityStarted(activity: Activity) { com.nuvio.tv.streamgram.StreamGramHost.acquire(activity, activity) }
++            override fun onActivityStopped(activity: Activity) { com.nuvio.tv.streamgram.StreamGramHost.release(activity) }
++            override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
++            override fun onActivityResumed(activity: Activity) = Unit
++            override fun onActivityPaused(activity: Activity) = Unit
++            override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
++            override fun onActivityDestroyed(activity: Activity) = Unit
++        })
+         SentryInitializer.start(this, sentrySettingsDataStore)
+         PluginRuntimeHooks.onApplicationCreate(this)
+diff --git a/app/src/main/java/com/nuvio/tv/core/di/NetworkModule.kt b/app/src/main/java/com/nuvio/tv/core/di/NetworkModule.kt
+index f83d0186b..01962980e 100644
+--- a/app/src/main/java/com/nuvio/tv/core/di/NetworkModule.kt
++++ b/app/src/main/java/com/nuvio/tv/core/di/NetworkModule.kt
+@@ -2,5 +2,5 @@ package com.nuvio.tv.core.di
+
+ import android.content.Context
+-import android.util.Log
++import com.nuvio.tv.streamgram.StreamGramLog as Log
+ import com.nuvio.tv.BuildConfig
+ import com.nuvio.tv.core.network.NoDelaySocketFactory
+@@ -130,5 +130,5 @@ object NetworkModule {
+                 }
+             }
+-            .addInterceptor(HttpLoggingInterceptor().apply {
++            .addInterceptor(HttpLoggingInterceptor { message -> com.nuvio.tv.streamgram.StreamGramLog.d("HTTP", message) }.apply {
+                 level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC
+                         else HttpLoggingInterceptor.Level.NONE
+@@ -181,5 +181,5 @@ object NetworkModule {
+             chain.proceed(request)
+         }
+-        .addInterceptor(HttpLoggingInterceptor().apply {
++        .addInterceptor(HttpLoggingInterceptor { message -> com.nuvio.tv.streamgram.StreamGramLog.d("HTTP", message) }.apply {
+             level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC
+             else HttpLoggingInterceptor.Level.NONE
+diff --git a/app/src/main/java/com/nuvio/tv/core/diagnostics/SentryNetworkBreadcrumbInterceptor.kt b/app/src/main/java/com/nuvio/tv/core/diagnostics/SentryNetworkBreadcrumbInterceptor.kt
+index a509baaa3..489f52e40 100644
+--- a/app/src/main/java/com/nuvio/tv/core/diagnostics/SentryNetworkBreadcrumbInterceptor.kt
++++ b/app/src/main/java/com/nuvio/tv/core/diagnostics/SentryNetworkBreadcrumbInterceptor.kt
+@@ -12,5 +12,5 @@ class SentryNetworkBreadcrumbInterceptor : Interceptor {
+     override fun intercept(chain: Interceptor.Chain): Response {
+         val request = chain.request()
+-        if (!Sentry.isEnabled()) return chain.proceed(request)
++        if (request.url.host == "127.0.0.1" || !Sentry.isEnabled()) return chain.proceed(request)
+
+         val startedAtNs = System.nanoTime()
+diff --git a/app/src/main/java/com/nuvio/tv/core/player/ExternalPlaybackKeepAliveService.kt b/app/src/main/java/com/nuvio/tv/core/player/ExternalPlaybackKeepAliveService.kt
+index e8914e535..9e3b47625 100644
+--- a/app/src/main/java/com/nuvio/tv/core/player/ExternalPlaybackKeepAliveService.kt
++++ b/app/src/main/java/com/nuvio/tv/core/player/ExternalPlaybackKeepAliveService.kt
+@@ -65,4 +65,5 @@ class ExternalPlaybackKeepAliveService : Service() {
+     override fun onCreate() {
+         super.onCreate()
++        com.nuvio.tv.streamgram.StreamGramHost.acquire(this, this)
+         createNotificationChannel()
+     }
+@@ -95,4 +96,5 @@ class ExternalPlaybackKeepAliveService : Service() {
+         handler.removeCallbacks(timeoutRunnable)
+         Log.d(TAG, "Service destroyed")
++        com.nuvio.tv.streamgram.StreamGramHost.release(this)
+         super.onDestroy()
+     }
+diff --git a/app/src/main/java/com/nuvio/tv/core/sync/HomeCatalogSyncSupport.kt b/app/src/main/java/com/nuvio/tv/core/sync/HomeCatalogSyncSupport.kt
+index 82e102fe2..7eaeb3629 100644
+--- a/app/src/main/java/com/nuvio/tv/core/sync/HomeCatalogSyncSupport.kt
++++ b/app/src/main/java/com/nuvio/tv/core/sync/HomeCatalogSyncSupport.kt
+@@ -1,4 +1,5 @@
+ package com.nuvio.tv.core.sync
+
++import com.nuvio.tv.streamgram.EMBEDDED_STREAMGRAM_ID
+ import com.nuvio.tv.data.mediaserver.ServerCatalog
+ import com.nuvio.tv.domain.model.catalogTypeKey
+@@ -35,8 +36,11 @@ internal fun homeCollectionKey(collectionId: String): String {
+ }
+
+-internal fun List<String>.withLocalServerKeys(local: List<String>): List<String> =
++internal fun isLocalCatalogKey(key: String): Boolean =
++    ServerCatalog.isServerKey(key) || key.startsWith("${EMBEDDED_STREAMGRAM_ID}_")
++
++internal fun List<String>.withLocalCatalogKeys(local: List<String>): List<String> =
+     local.withIndex()
+-        .filter { ServerCatalog.isServerKey(it.value) }
+-        .fold(filterNot(ServerCatalog::isServerKey).toMutableList()) { keys, (index, key) ->
++        .filter { isLocalCatalogKey(it.value) }
++        .fold(filterNot(::isLocalCatalogKey).toMutableList()) { keys, (index, key) ->
+             keys.apply { add(index.coerceAtMost(size), key) }
+         }
+@@ -138,5 +142,5 @@ private fun buildCatalogEntries(addons: List<Addon>): List<HomeCatalogSyncEntry>
+     val seenKeys = mutableSetOf<String>()
+
+-    addons.enabledAddons().forEach { addon ->
++    addons.enabledAddons().filterNot { com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(it.baseUrl) }.forEach { addon ->
+         addon.catalogs
+             .filter { it.shouldShowOnHomeForSync() }
+diff --git a/app/src/main/java/com/nuvio/tv/data/local/AddonPreferences.kt b/app/src/main/java/com/nuvio/tv/data/local/AddonPreferences.kt
+index 9a90a94e4..f09cc1f7a 100644
+--- a/app/src/main/java/com/nuvio/tv/data/local/AddonPreferences.kt
++++ b/app/src/main/java/com/nuvio/tv/data/local/AddonPreferences.kt
+@@ -3,4 +3,7 @@ package com.nuvio.tv.data.local
+ import androidx.datastore.preferences.core.Preferences
+ import androidx.datastore.preferences.core.edit
++import androidx.datastore.preferences.core.intPreferencesKey
++import com.nuvio.tv.streamgram.StreamGramOption
++import com.nuvio.tv.streamgram.StreamGramPolicy
+ import androidx.datastore.preferences.core.stringPreferencesKey
+ import androidx.datastore.preferences.core.stringSetPreferencesKey
+@@ -45,4 +48,5 @@ class AddonPreferences @Inject constructor(
+
+     private val gson = Gson()
++    private val streamGramPositionKey = intPreferencesKey("streamgram_position")
+     private val orderedUrlsKey = stringPreferencesKey("installed_addon_urls_ordered")
+     private val legacyUrlsKey = stringSetPreferencesKey("installed_addon_urls")
+@@ -64,4 +68,10 @@ class AddonPreferences @Inject constructor(
+     }
+
++    val streamGramPosition: Flow<Int?> = effectiveProfileIdFlow.flatMapLatest { pid ->
++        combine(store(pid).data, StreamGramOption.RememberOrder.enabled) { prefs, remember ->
++            if (remember) prefs[streamGramPositionKey] else null
++        }
++    }.distinctUntilChanged()
++
+     val installedAddonUrls: Flow<List<String>> = effectiveProfileIdFlow.flatMapLatest { pid ->
+         factory.get(pid, FEATURE).data.map { preferences ->
+@@ -103,4 +113,5 @@ class AddonPreferences @Inject constructor(
+             val current = getCurrentList(preferences)
+             val normalizedUrl = canonicalizeUrl(url)
++            if (com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(normalizedUrl)) return@edit
+             if (current.any { canonicalizeUrl(it).equals(normalizedUrl, ignoreCase = true) }) return@edit
+             preferences[orderedUrlsKey] = gson.toJson(current + normalizedUrl)
+@@ -142,5 +153,10 @@ class AddonPreferences @Inject constructor(
+         var changed = false
+         store().edit { preferences ->
+-            val orderedUrls = urls.map(::canonicalizeUrl)
++            // A local-only move must persist even when the cloud order is unchanged.
++            val position = urls.indexOfFirst(StreamGramPolicy::isLocalUrl)
++            if (position >= 0 && StreamGramOption.RememberOrder.enabled.value) {
++                preferences[streamGramPositionKey] = position
++            }
++            val orderedUrls = urls.filterNot(StreamGramPolicy::isLocalUrl).map(::canonicalizeUrl)
+             val currentUrls = getCurrentList(preferences).map(::canonicalizeUrl)
+             if (orderedUrls == currentUrls) return@edit
+diff --git a/app/src/main/java/com/nuvio/tv/data/local/LayoutPreferenceDataStore.kt b/app/src/main/java/com/nuvio/tv/data/local/LayoutPreferenceDataStore.kt
+index 356124145..4d926bbc3 100644
+--- a/app/src/main/java/com/nuvio/tv/data/local/LayoutPreferenceDataStore.kt
++++ b/app/src/main/java/com/nuvio/tv/data/local/LayoutPreferenceDataStore.kt
+@@ -1,4 +1,5 @@
+ package com.nuvio.tv.data.local
+
++import com.nuvio.tv.streamgram.StreamGramOption
+ import android.util.Log
+ import androidx.datastore.preferences.core.booleanPreferencesKey
+@@ -16,6 +17,6 @@ import com.nuvio.tv.core.sync.buildHomeCatalogSyncPayload
+ import com.nuvio.tv.core.sync.homeCatalogKey
+ import com.nuvio.tv.core.sync.homeCollectionKey
+-import com.nuvio.tv.core.sync.withLocalServerKeys
+-import com.nuvio.tv.data.mediaserver.ServerCatalog
++import com.nuvio.tv.core.sync.withLocalCatalogKeys
++import com.nuvio.tv.core.sync.isLocalCatalogKey
+ import com.nuvio.tv.domain.model.Addon
+ import com.nuvio.tv.domain.model.CardDepthStyle
+@@ -36,4 +37,6 @@ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.SupervisorJob
++import com.nuvio.tv.streamgram.withCatalogPreference
++import kotlinx.coroutines.flow.combine
+ import kotlinx.coroutines.flow.Flow
+ import kotlinx.coroutines.flow.SharingStarted
+@@ -204,6 +207,6 @@ class LayoutPreferenceDataStore @Inject constructor(
+         val usePrimary = profile != null && !profile.isPrimary && profile.usesPrimaryAddons
+         val effectivePid = if (usePrimary) 1 else pid
+-        factory.get(effectivePid, FEATURE).data.map { prefs ->
+-            parseCatalogKeys(prefs.getStringOrMigrateSet(homeCatalogOrderKeysKey))
++        combine(factory.get(effectivePid, FEATURE).data, StreamGramOption.RememberOrder.enabled) { prefs, remember ->
++            parseCatalogKeys(prefs.getStringOrMigrateSet(homeCatalogOrderKeysKey)).withCatalogPreference(remember)
+         }
+     }
+@@ -540,4 +543,5 @@ class LayoutPreferenceDataStore @Inject constructor(
+     suspend fun setHomeCatalogOrderKeys(keys: List<String>) {
+         val normalizedKeys = normalizeCatalogOrderKeys(keys)
++            .withCatalogPreference(StreamGramOption.RememberOrder.enabled.value)
+         store().edit { prefs ->
+             if (normalizedKeys.isEmpty()) {
+@@ -927,7 +931,7 @@ class LayoutPreferenceDataStore @Inject constructor(
+         store().edit { prefs ->
+             val local = readHomeCatalogSettingsState(prefs)
+-            val orderKeys = remoteOrderKeys.withLocalServerKeys(local.orderKeys)
+-            val disabledKeys = remoteDisabledKeys + local.disabledKeys.filter(ServerCatalog::isServerKey)
+-            val titles = remoteTitles + local.customTitles.filterKeys(ServerCatalog::isServerKey)
++            val orderKeys = remoteOrderKeys.withLocalCatalogKeys(local.orderKeys)
++            val disabledKeys = remoteDisabledKeys + local.disabledKeys.filter(::isLocalCatalogKey)
++            val titles = remoteTitles + local.customTitles.filterKeys(::isLocalCatalogKey)
+             prefs[hideUnreleasedContentKey] = payload.hideUnreleasedContent
+             if (orderKeys.isNotEmpty()) {
+@@ -951,5 +955,6 @@ class LayoutPreferenceDataStore @Inject constructor(
+     private fun readHomeCatalogSettingsState(prefs: Preferences): LocalHomeCatalogSettingsState {
+         return LocalHomeCatalogSettingsState(
+-            orderKeys = parseCatalogKeys(prefs.getStringOrMigrateSet(homeCatalogOrderKeysKey)),
++            orderKeys = parseCatalogKeys(prefs.getStringOrMigrateSet(homeCatalogOrderKeysKey))
++                .withCatalogPreference(StreamGramOption.RememberOrder.enabled.value),
+             disabledKeys = parseCatalogKeys(prefs.getStringOrMigrateSet(disabledHomeCatalogKeysKey)).toSet(),
+             customTitles = parseCustomTitles(prefs.getStringOrMigrateSet(customCatalogTitlesKey)),
+diff --git a/app/src/main/java/com/nuvio/tv/data/remote/supabase/SupabaseLibrarySyncRemoteDataSource.kt b/app/src/main/java/com/nuvio/tv/data/remote/supabase/SupabaseLibrarySyncRemoteDataSource.kt
+index 45ba07a22..75251a6b4 100644
+--- a/app/src/main/java/com/nuvio/tv/data/remote/supabase/SupabaseLibrarySyncRemoteDataSource.kt
++++ b/app/src/main/java/com/nuvio/tv/data/remote/supabase/SupabaseLibrarySyncRemoteDataSource.kt
+@@ -1,4 +1,6 @@
+ package com.nuvio.tv.data.remote.supabase
+
++import com.nuvio.tv.streamgram.forStreamGramCloudSync
++import com.nuvio.tv.streamgram.StreamGramPolicy
+ import com.nuvio.tv.core.auth.AuthManager
+ import com.nuvio.tv.core.sync.SyncClientIdentity
+@@ -89,5 +91,5 @@ class SupabaseLibrarySyncRemoteDataSource @Inject constructor(
+                 put(
+                     "p_items",
+-                    json.encodeToJsonElement(batch.map(SavedLibraryItem::toMutationDto))
++                    json.encodeToJsonElement(batch.map { it.forStreamGramCloudSync() }.map(SavedLibraryItem::toMutationDto))
+                 )
+                 put("p_profile_id", profileId)
+@@ -217,5 +219,5 @@ private fun LibraryRemoteFields.toSavedLibraryItem(): SavedLibraryItem {
+         imdbRating = imdbRating,
+         genres = genres,
+-        addonBaseUrl = addonBaseUrl,
++        addonBaseUrl = StreamGramPolicy.cloudUrl(addonBaseUrl),
+         addedAt = addedAt
+     )
+@@ -234,5 +236,5 @@ private fun SavedLibraryItem.toMutationDto(): LibraryMutationDto {
+         imdbRating = imdbRating,
+         genres = genres,
+-        addonBaseUrl = addonBaseUrl,
++        addonBaseUrl = StreamGramPolicy.cloudUrl(addonBaseUrl),
+         addedAt = addedAt
+     )
+diff --git a/app/src/main/java/com/nuvio/tv/data/repository/AddonRepositoryImpl.kt b/app/src/main/java/com/nuvio/tv/data/repository/AddonRepositoryImpl.kt
+index 1c8a2e927..b227de9cb 100644
+--- a/app/src/main/java/com/nuvio/tv/data/repository/AddonRepositoryImpl.kt
++++ b/app/src/main/java/com/nuvio/tv/data/repository/AddonRepositoryImpl.kt
+@@ -1,6 +1,8 @@
+ package com.nuvio.tv.data.repository
+
++import com.nuvio.tv.streamgram.EMBEDDED_STREAMGRAM_ID
++import com.nuvio.tv.streamgram.withEmbeddedAddon
+ import android.content.Context
+-import android.util.Log
++import com.nuvio.tv.streamgram.StreamGramLog as Log
+ import com.google.gson.Gson
+ import com.google.gson.reflect.TypeToken
+@@ -294,5 +296,35 @@ class AddonRepositoryImpl(
+         .stateIn(syncScope, SharingStarted.Eagerly, emptyList<Addon>())
+
+-    override fun getInstalledAddons(): Flow<List<Addon>> = installedAddonsFlow
++    // Share one ephemeral manifest fetch across consumers; never cache it on disk or sync it.
++    @OptIn(ExperimentalCoroutinesApi::class)
++    private val streamGramAddon = com.nuvio.tv.streamgram.StreamGramHost.manifest.flatMapLatest { url ->
++        flow<Addon?> {
++            emit(null)
++            if (url != null) {
++                repeat(3) {
++                    val result = safeApiCall(context) { api.getManifest(url) }
++                    if (result is NetworkResult.Success) {
++                        emit(result.data.toDomain(url.removeSuffix("/manifest.json")).copy(id = EMBEDDED_STREAMGRAM_ID))
++                        return@flow
++                    }
++                    if (it < 2) delay(1000)
++                }
++                com.nuvio.tv.streamgram.StreamGramHost.addonLoaded(url, success = false)
++            }
++        }
++    }.flowOn(dispatcher).let { source ->
++        source.stateIn(syncScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, null)
++    }
++
++    override fun getInstalledAddons(): Flow<List<Addon>> = combine(
++        installedAddonsFlow, streamGramAddon, preferences.streamGramPosition
++    ) { installed, local, position ->
++        val regular = installed.filterNot { com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(it.baseUrl) }
++        if (local == null) return@combine regular
++        // Signal readiness only once new stream requests can read this add-on.
++        val url = local.baseUrl + "/manifest.json"
++        com.nuvio.tv.streamgram.StreamGramHost.addonLoaded(url, success = true)
++        regular.withEmbeddedAddon(local, position)
++    }
+
+     override suspend fun fetchAddon(baseUrl: String): NetworkResult<Addon> {
+@@ -321,4 +353,5 @@ class AddonRepositoryImpl(
+     override suspend fun addAddon(url: String) {
+         val cleanUrl = canonicalizeUrl(url)
++        if (com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(cleanUrl)) return
+         if (!preferences.addAddon(cleanUrl)) return
+         triggerRemoteSync()
+@@ -326,4 +359,8 @@ class AddonRepositoryImpl(
+
+     override suspend fun removeAddon(url: String) {
++        if (com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(url)) {
++            kotlinx.coroutines.withContext(Dispatchers.Main) { com.nuvio.tv.streamgram.StreamGramHost.setEnabled(false) }
++            return
++        }
+         val cleanUrl = canonicalizeUrl(url)
+         if (!preferences.removeAddon(cleanUrl)) return
+@@ -341,4 +378,8 @@ class AddonRepositoryImpl(
+
+     override suspend fun setAddonEnabled(url: String, enabled: Boolean) {
++        if (com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(url)) {
++            kotlinx.coroutines.withContext(Dispatchers.Main) { com.nuvio.tv.streamgram.StreamGramHost.setEnabled(enabled) }
++            return
++        }
+         val cleanUrl = canonicalizeUrl(url)
+         if (!preferences.setAddonEnabled(cleanUrl, enabled)) return
+diff --git a/app/src/main/java/com/nuvio/tv/ui/screens/settings/SettingsScreen.kt b/app/src/main/java/com/nuvio/tv/ui/screens/settings/SettingsScreen.kt
+index 9f75a94a0..526b7e97d 100644
+--- a/app/src/main/java/com/nuvio/tv/ui/screens/settings/SettingsScreen.kt
++++ b/app/src/main/java/com/nuvio/tv/ui/screens/settings/SettingsScreen.kt
+@@ -106,4 +106,5 @@ import kotlin.math.roundToInt
+ private enum class IntegrationSettingsSection {
+     Hub,
++    StreamGram,
+     Debrid,
+     Tmdb,
+@@ -1067,4 +1068,5 @@ private fun IntegrationSettingsContent(
+     autoFocusEnabled: Boolean
+ ) {
++    val streamGramFocusRequester = remember { FocusRequester() }
+     BackHandler(enabled = selectedSection != IntegrationSettingsSection.Hub) {
+         onSelectSection(IntegrationSettingsSection.Hub)
+@@ -1073,4 +1075,5 @@ private fun IntegrationSettingsContent(
+         IntegrationSettingsSection.Hub ->
+             initialFocusRequester ?: hubFocusRequester
++        IntegrationSettingsSection.StreamGram -> streamGramFocusRequester
+         IntegrationSettingsSection.Debrid -> debridFocusRequester
+         IntegrationSettingsSection.Tmdb -> tmdbFocusRequester
+@@ -1086,4 +1089,5 @@ private fun IntegrationSettingsContent(
+         val requester = when (selectedSection) {
+             IntegrationSettingsSection.Hub -> hubEntryFocusRequester
++            IntegrationSettingsSection.StreamGram -> streamGramFocusRequester
+             IntegrationSettingsSection.Debrid -> debridFocusRequester
+             IntegrationSettingsSection.Tmdb -> tmdbFocusRequester
+@@ -1129,4 +1133,15 @@ private fun IntegrationSettingsContent(
+                                 )
+                             }
++                            item(key = "integration_hub_streamgram") {
++                                SettingsActionRow(
++                                    title = "StreamGram",
++                                    subtitle = stringResource(R.string.sg_subtitle),
++                                    leadingIcon = Icons.Default.Link,
++                                    onClick = { onSelectSection(IntegrationSettingsSection.StreamGram) },
++                                    modifier = if (hubEntryTargetSection == IntegrationSettingsSection.StreamGram) {
++                                        Modifier.focusRequester(hubEntryFocusRequester)
++                                    } else Modifier
++                                )
++                            }
+                             item(key = "integration_hub_tmdb") {
+                                 SettingsActionRow(
+@@ -1175,4 +1190,6 @@ private fun IntegrationSettingsContent(
+         }
+
++        IntegrationSettingsSection.StreamGram -> StreamGramSettingsContent(streamGramFocusRequester)
++
+         IntegrationSettingsSection.Debrid -> {
+             DebridSettingsContent(
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index cc39cbce6..99e9080a6 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -1,3 +1,4 @@
+ <resources>
++    <string name="streamgram_app_name" translatable="false">Nuvio StreamGram TV</string>
+     <string name="app_name">Nuvio</string>
+     <string name="tv_channel_continue_watching">Continue Watching</string>
+diff --git a/app/src/test/java/com/nuvio/tv/core/sync/HomeCatalogSyncSupportTest.kt b/app/src/test/java/com/nuvio/tv/core/sync/HomeCatalogSyncSupportTest.kt
+index 0b25622b3..c49992ce4 100644
+--- a/app/src/test/java/com/nuvio/tv/core/sync/HomeCatalogSyncSupportTest.kt
++++ b/app/src/test/java/com/nuvio/tv/core/sync/HomeCatalogSyncSupportTest.kt
+@@ -1,4 +1,6 @@
+ package com.nuvio.tv.core.sync
+
++import com.nuvio.tv.streamgram.EMBEDDED_STREAMGRAM_ID
++import com.nuvio.tv.streamgram.withEmbeddedAddon
+ import com.nuvio.tv.domain.model.Addon
+ import com.nuvio.tv.domain.model.AddonResource
+@@ -13,4 +15,20 @@ import org.junit.Test
+ class HomeCatalogSyncSupportTest {
+
++    @Test
++    fun restoresLocalPositionsAcrossRemoteRefresh() {
++        val live = homeCatalogKey(EMBEDDED_STREAMGRAM_ID, "tv", "telegram_live")
++        val folders = homeCatalogKey(EMBEDDED_STREAMGRAM_ID, "series", "telegram_folders")
++        val local = listOf(live, "a", "b", folders, "c")
++        assertEquals(
++            listOf(live, "b", "a", folders, "c"),
++            listOf("b", "a", "c").withLocalCatalogKeys(local)
++        )
++        val addons = listOf("a", "b")
++        assertEquals(listOf("a", "local", "b"), addons.withEmbeddedAddon("local", 1))
++        assertEquals(listOf("local", "a", "b"), addons.withEmbeddedAddon("local", 0))
++        assertEquals(addons + "local", addons.withEmbeddedAddon("local", null))
++        assertEquals(addons + "local", addons.withEmbeddedAddon("local", 9))
++    }
++
+     @Test
+     fun `manifest case is synced while old order disabled flags and titles survive`() {
+diff --git a/app/src/test/java/com/nuvio/tv/data/repository/AddonManifestPlaceholderTest.kt b/app/src/test/java/com/nuvio/tv/data/repository/AddonManifestPlaceholderTest.kt
+index bca6b9370..1b856b27a 100644
+--- a/app/src/test/java/com/nuvio/tv/data/repository/AddonManifestPlaceholderTest.kt
++++ b/app/src/test/java/com/nuvio/tv/data/repository/AddonManifestPlaceholderTest.kt
+@@ -253,4 +253,5 @@ class AddonManifestPlaceholderTest {
+
+         val preferences = mockk<AddonPreferences>()
++        every { preferences.streamGramPosition } returns flowOf(null)
+         every { preferences.installedAddonUrls } returns flowOf(listOf(addonUrl))
+         every { preferences.userSetNames } returns userSetNames

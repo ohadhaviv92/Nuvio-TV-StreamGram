@@ -1,6 +1,6 @@
 package com.nuvio.tv.ui.screens.player.autosync
 
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import androidx.media3.common.C
 import androidx.media3.extractor.text.CuesWithTiming
 import com.nuvio.tv.ui.screens.player.PlayerRuntimeController

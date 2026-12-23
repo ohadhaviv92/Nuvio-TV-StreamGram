@@ -1,0 +1,156 @@
+{
+  "app/src/main/java/com/nuvio/tv": {
+    "NuvioApplication.kt": [
+      "StreamGramHost.init(this)",
+      "StreamGramHost.beginStartup(launchedAt)",
+      "StreamGramHost.acquire(activity, activity)",
+      "StreamGramHost.release(activity)"
+    ],
+    "MainActivity.kt": [
+      "waitingForTelegram by com.nuvio.tv.streamgram.StreamGramHost.startupPending.collectAsState()",
+      [
+        "showSplash = waitingForTelegram ||",
+        "showSplash = showSplash || waitingForTelegram ||"
+      ]
+    ],
+    "streamgram/StreamGramHost.kt": [
+      "waitForConnection = StreamGramOption.WaitForConnection.enabled.value",
+      "startup.begin(scope,",
+      "startup.serverReady(",
+      "startup.addonLoaded(success)",
+      "StreamGramOption.entries.forEach { it.load(store) }"
+    ],
+    "streamgram/StreamGramStartup.kt": [
+      "10_000L - elapsedMs",
+      "connected && loaded",
+      "waitForConnection && splashBudget > 0",
+      "15_000L - elapsedMs"
+    ],
+    "streamgram/StreamGramOption.kt": [
+      "WaitForConnection(\"wait_for_connection\")",
+      "RememberOrder(\"remember_order\")"
+    ],
+    "ui/screens/settings/SettingsScreen.kt": [
+      "IntegrationSettingsSection.StreamGram -> StreamGramSettingsContent("
+    ],
+    "ui/screens/settings/StreamGramSettingsScreen.kt": [
+      "StreamGramHost.setEnabled(enabled)",
+      "OptionRow(StreamGramOption.WaitForConnection,",
+      "OptionRow(StreamGramOption.RememberOrder,",
+      "StreamGramHost.openSetup()"
+    ],
+    "data/repository/AddonRepositoryImpl.kt": [
+      "StreamGramHost.manifest.flatMapLatest",
+      "copy(id = EMBEDDED_STREAMGRAM_ID)",
+      "StreamGramHost.addonLoaded(url, success = true)",
+      "StreamGramHost.addonLoaded(url, success = false)",
+      "preferences.streamGramPosition",
+      "regular.withEmbeddedAddon(local, position)"
+    ],
+    "data/local/AddonPreferences.kt": [
+      "StreamGramOption.RememberOrder.enabled) { prefs, remember ->",
+      "if (remember) prefs[streamGramPositionKey] else null",
+      "position >= 0 && StreamGramOption.RememberOrder.enabled.value",
+      "preferences[streamGramPositionKey] = position",
+      "urls.filterNot(StreamGramPolicy::isLocalUrl)"
+    ],
+    "data/local/LayoutPreferenceDataStore.kt": [
+      "StreamGramOption.RememberOrder.enabled) { prefs, remember ->",
+      ".withCatalogPreference(remember)",
+      "normalizeCatalogOrderKeys(keys).withCatalogPreference(StreamGramOption.RememberOrder.enabled.value)",
+      "getStringOrMigrateSet(homeCatalogOrderKeysKey)).withCatalogPreference(StreamGramOption.RememberOrder.enabled.value)",
+      "remoteOrderKeys.withLocalCatalogKeys(local.orderKeys)"
+    ],
+    "core/sync/HomeCatalogSyncSupport.kt": [
+      "${EMBEDDED_STREAMGRAM_ID}_",
+      "filterNot { com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(it.baseUrl) }"
+    ],
+    "data/remote/supabase/SupabaseLibrarySyncRemoteDataSource.kt": [
+      "it.forStreamGramCloudSync()",
+      "StreamGramPolicy.cloudUrl(addonBaseUrl)"
+    ],
+    "core/player/ExternalPlaybackKeepAliveService.kt": [
+      "StreamGramHost.acquire(this, this)",
+      "StreamGramHost.release(this)"
+    ],
+    "core/di/NetworkModule.kt": [
+      "StreamGramLog.d(\"HTTP\", message)"
+    ],
+    "streamgram/StreamGramService.kt": [
+      "System.loadLibrary(\"streamgram_host\")",
+      "startNode(File(resources, \"tv-bootstrap.cjs\")"
+    ],
+    "updater/VersionUtils.kt": [
+      "removePrefix(\"streamgram-tv-v\")"
+    ],
+    "streamgram/StreamGramOrder.kt": [
+      "\"local.streamgram.embedded\"",
+      "position?.coerceIn(0, size) ?: size"
+    ],
+    "ui/screens/addon/AddonManagerViewModel.kt": [
+      "addonRepository.setAddonOrder("
+    ],
+    "ui/screens/addon/CatalogOrderViewModel.kt": [
+      "layoutPreferenceDataStore.setHomeCatalogOrderKeys("
+    ]
+  },
+  "app/src/full/java/com/nuvio/tv/updater": {
+    "AbiSelector.kt": [
+      "BuildConfig.STREAMGRAM_CONFIGURED"
+    ],
+    "UpdateRepository.kt": [
+      "BuildConfig.GITHUB_REPO"
+    ]
+  },
+  "app/src/main": {
+    "AndroidManifest.xml": [
+      "android:name=\".streamgram.StreamGramService\" android:process=\":streamgram\" android:exported=\"false\""
+    ],
+    "cpp/CMakeLists.txt": [
+      "add_subdirectory(streamgram)"
+    ],
+    "cpp/streamgram/streamgram_host.cpp": [
+      "Java_com_nuvio_tv_streamgram_StreamGramService_startNode"
+    ],
+    "res/values/streamgram.xml": [
+      "sg_wait_startup",
+      "sg_remember_order"
+    ],
+    "res/values-iw/streamgram.xml": [
+      "sg_wait_startup",
+      "sg_remember_order"
+    ]
+  },
+  ".": {
+    "app/build.gradle.kts": [
+      "com.shontimedia.nuvio.streamgram.tv",
+      "ohadhaviv92",
+      "Nuvio-TV-StreamGram",
+      "STREAMGRAM_CONFIGURED",
+      "build/streamgram-tv/generated/jniLibs"
+    ],
+    "streamgram/tv-bootstrap.cjs": [
+      "connectionPending",
+      "manifestUrl",
+      "connected"
+    ],
+    "scripts/prepare-streamgram-tv.py": [
+      "tv-live.patch",
+      "tv-gateway.cjs",
+      "tv-embedded.js"
+    ],
+    ".github/workflows/android-release.yml": [
+      "streamgram_integration.py",
+      "com.nuvio.tv.streamgram.*",
+      "HomeCatalogSyncSupportTest",
+      "StreamGramSmokeTest",
+      "needs: [build, smoke]",
+      "package-streamgram-tv.py"
+    ],
+    "app/src/androidTest/java/com/nuvio/tv/streamgram/StreamGramSmokeTest.kt": [
+      "Intent(context, ExternalPlaybackKeepAliveService::class.java)",
+      "context.startService(keepAlive)",
+      "context.stopService(keepAlive)"
+    ]
+  }
+}

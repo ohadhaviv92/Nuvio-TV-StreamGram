@@ -1,7 +1,7 @@
 package com.nuvio.tv.core.sync.androidtv
 
 import android.content.Context
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import com.nuvio.tv.core.poster.CustomPosterScreen
 import com.nuvio.tv.core.poster.patternForScreen
 import com.nuvio.tv.core.poster.withCustomPosterArt

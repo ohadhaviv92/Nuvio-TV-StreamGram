@@ -23,7 +23,10 @@ internal object ReleaseSelector {
             )
         }
         .filter { candidate -> channel == UpdateChannel.BETA || !candidate.prerelease }
-        .sortedByDescending(ReleaseCandidate::version)
+        .sortedWith(
+            compareByDescending<ReleaseCandidate> { VersionUtils.buildCode(it.release.tagName) ?: 0L }
+                .thenByDescending(ReleaseCandidate::version)
+        )
         .map(ReleaseCandidate::release)
         .toList()
 
@@ -34,7 +37,7 @@ internal object ReleaseSelector {
         release: GitHubReleaseDto,
         version: SemanticVersion
     ): Boolean = release.prerelease ||
-        version.prerelease.isNotEmpty() ||
+        version.prerelease.isNotEmpty() || VersionUtils.isPrerelease(release.tagName) ||
         prereleaseNamePattern.containsMatchIn(release.name.orEmpty())
 
     private data class ReleaseCandidate(

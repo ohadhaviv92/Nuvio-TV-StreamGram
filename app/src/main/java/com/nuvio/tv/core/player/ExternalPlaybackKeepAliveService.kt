@@ -8,7 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import androidx.core.app.NotificationCompat
 import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.R

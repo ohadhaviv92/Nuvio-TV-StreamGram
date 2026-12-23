@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "streamgram": {
+    "version": "1.4.1",
+    "commit": "feffcd6b250ee627c60e3032b4304cece645a622",
+    "url": "https://github.com/ohadhaviv92/streamgram/releases/download/v1.4.1/streamgram-v1.4.1-portable.tar.gz",
+    "sha256": "f64cc1c406b55b0ddc4a0a88a5d085d0d29907809546c44ed39ae6a6aefd848d",
+    "prerelease": false
+  },
+  "node": {
+    "version": "24.20.0-0",
+    "url": "https://github.com/digidem/nodejs-mobile/releases/download/v24.20.0-0/nodejs-mobile-android-24.20.0-0.zip",
+    "sha256": "f5ffbaf4f2679fa9180b0758c637c2f8fc8828300f95129badf213a028fb37bb",
+    "license": {
+      "url": "https://raw.githubusercontent.com/digidem/nodejs-mobile/9011fa4364d33b6f5e05d1408051b7e08ffb8dae/LICENSE",
+      "sha256": "c373dabed995013e091b1908996a69a1647ef19d400e6c1fd4b7fb06d8bc0f66"
+    }
+  },
+  "nuvio": {
+    "tag": "1.1.1",
+    "commit": "4cb3e3492a1e17a911702e74926bedecd593edea",
+    "prerelease": false
+  },
+  "tvSync": {
+    "tag": "streamgram-tv-v1.1.1+sg.1.4.1.build.1095",
+    "channel": "stable",
+    "code": 1095,
+    "stableTag": "streamgram-tv-v1.1.1+sg.1.4.1.build.1095"
+  }
+}

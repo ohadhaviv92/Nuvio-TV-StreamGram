@@ -1,0 +1,23 @@
+<resources>
+    <string name="sg_subtitle">Telegram and phone setup</string>
+    <string name="sg_enable">Enable StreamGram</string>
+    <string name="sg_off">Turn on to set up Telegram with your phone.</string>
+    <string name="sg_scan">Scan with a phone on the same Wi-Fi to set up or manage StreamGram.</string>
+    <string name="sg_starting">Starting StreamGram… The first launch may take a few minutes.</string>
+    <string name="sg_failed">Startup failed. Turn StreamGram off and on to retry.</string>
+    <string name="sg_network">Check the local network. Retrying…</string>
+    <string name="sg_server">Server</string>
+    <string name="sg_config">Configuration</string>
+    <string name="sg_ready">Configured</string>
+    <string name="sg_missing">Missing credentials</string>
+    <string name="sg_running">Running</string>
+    <string name="sg_stopped">Stopped</string>
+    <string name="sg_connected">Connected</string>
+    <string name="sg_disconnected">Disconnected</string>
+    <string name="sg_select">Select account</string>
+    <string name="sg_waiting">Waiting for setup</string>
+    <string name="sg_expires">Expires in %1$02d:%2$02d</string>
+    <string name="sg_wait_startup">Wait for Telegram at startup</string>
+    <string name="sg_wait_detail">Wait up to 10 seconds for Telegram and the add-on.</string>
+    <string name="sg_remember_order">Remember catalog and add-on order</string>
+</resources>

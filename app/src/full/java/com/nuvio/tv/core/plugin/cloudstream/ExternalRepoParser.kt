@@ -1,6 +1,6 @@
 package com.nuvio.tv.core.plugin.cloudstream
 
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import com.nuvio.tv.domain.model.ExternalPluginEntry
 import com.nuvio.tv.domain.model.ExternalRepoManifest
 import com.squareup.moshi.Moshi

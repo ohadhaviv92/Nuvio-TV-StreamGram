@@ -60,6 +60,15 @@ class ReleaseSelectorTest {
         assertEquals(listOf("1.1.0"), selected.map { it.tagName })
     }
 
+    @Test
+    fun `stable excludes prerelease bundle even if GitHub calls it stable`() {
+        val stable = release("1.1.1+sg.1.3.0.build.1089")
+        val beta = release("1.1.2+sg.1.4.0-beta.1.build.1090", name = "TV")
+        val all = listOf(beta, stable, release("1.2.0-beta.9"))
+        assertEquals(listOf(stable), ReleaseSelector.eligibleReleases(all, UpdateChannel.STABLE))
+        assertEquals(beta, ReleaseSelector.eligibleReleases(all, UpdateChannel.BETA).first())
+    }
+
     private fun release(
         tag: String,
         name: String = tag,

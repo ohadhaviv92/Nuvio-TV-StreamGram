@@ -1,6 +1,6 @@
 package com.nuvio.tv.ui.screens.player
 
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import androidx.media3.common.C
 import com.nuvio.tv.R
 import com.nuvio.tv.data.local.InternalPlayerEngine

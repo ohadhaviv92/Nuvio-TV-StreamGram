@@ -2,7 +2,7 @@ package com.nuvio.tv.core.torrent
 
 import android.content.Context
 import android.os.SystemClock
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import com.nuvio.engine.NuvioEngine
 import com.nuvio.engine.NuvioEventType
 import com.nuvio.engine.NuvioStream

@@ -1,6 +1,6 @@
 package com.nuvio.tv.data.mdblist
 
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import com.nuvio.tv.core.tracking.TrackingListManager
 import com.nuvio.tv.core.tracking.TrackingLibrarySorter
 import com.nuvio.tv.core.tracking.TrackingRefreshGate

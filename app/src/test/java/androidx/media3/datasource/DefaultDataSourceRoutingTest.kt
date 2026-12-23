@@ -3,7 +3,7 @@ package androidx.media3.datasource
 import android.content.Context
 import android.net.Uri
 import android.text.TextUtils
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import androidx.media3.common.NuvioEngineConfig
 import io.mockk.every
 import io.mockk.mockk

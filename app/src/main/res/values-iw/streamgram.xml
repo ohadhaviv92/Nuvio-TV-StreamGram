@@ -1,0 +1,23 @@
+<resources>
+    <string name="sg_subtitle">טלגרם והגדרה דרך הטלפון</string>
+    <string name="sg_enable">הפעלת StreamGram</string>
+    <string name="sg_off">יש להפעיל כדי להגדיר את טלגרם דרך הטלפון.</string>
+    <string name="sg_scan">להגדרה ולניהול, סרקו בטלפון שמחובר לאותה רשת.</string>
+    <string name="sg_starting">StreamGram מופעל… ההפעלה הראשונה עשויה להימשך כמה דקות.</string>
+    <string name="sg_failed">ההפעלה נכשלה. כבו והפעילו את StreamGram כדי לנסות שוב.</string>
+    <string name="sg_network">בדקו את החיבור לרשת המקומית. מנסה שוב…</string>
+    <string name="sg_server">שרת</string>
+    <string name="sg_config">הגדרות</string>
+    <string name="sg_ready">הוגדר</string>
+    <string name="sg_missing">חסרים פרטי גישה</string>
+    <string name="sg_running">פעיל</string>
+    <string name="sg_stopped">עצור</string>
+    <string name="sg_connected">מחובר</string>
+    <string name="sg_disconnected">מנותק</string>
+    <string name="sg_select">בחרו חשבון בטלפון</string>
+    <string name="sg_waiting">ממתין להגדרה</string>
+    <string name="sg_expires">הקוד בתוקף לעוד %1$02d:%2$02d</string>
+    <string name="sg_wait_startup">המתנה לטלגרם בהפעלה</string>
+    <string name="sg_wait_detail">המתנה של עד 10 שניות לחיבור לטלגרם ולטעינת התוסף.</string>
+    <string name="sg_remember_order">שמירת סדר הקטלוגים ומיקום התוסף</string>
+</resources>

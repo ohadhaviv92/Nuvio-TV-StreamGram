@@ -1,7 +1,7 @@
 package com.nuvio.tv.core.sync
 
 import android.os.SystemClock
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey

@@ -3,7 +3,7 @@ package com.nuvio.tv.core.player
 import android.media.MediaCodec
 import android.media.MediaCodecList
 import android.os.Build
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo

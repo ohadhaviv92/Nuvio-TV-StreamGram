@@ -63,3 +63,11 @@ AGENTS.md
 /PR.md
 docs/
 status-page/
+
+# StreamGram fork
+!scripts/*streamgram*
+!scripts/test-tv-gateway.cjs
+streamgram.env.local
+*.jks
+*.keystore
+.streamgram-signing/

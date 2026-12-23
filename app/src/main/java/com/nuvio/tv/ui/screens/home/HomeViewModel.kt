@@ -1,6 +1,6 @@
 package com.nuvio.tv.ui.screens.home
 
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import android.content.Context
 import android.os.SystemClock
 import androidx.compose.runtime.mutableStateMapOf

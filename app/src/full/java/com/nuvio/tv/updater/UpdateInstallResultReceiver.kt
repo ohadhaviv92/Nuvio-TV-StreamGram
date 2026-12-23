@@ -6,7 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import java.io.File
 
 private const val TAG = "UpdateInstall"

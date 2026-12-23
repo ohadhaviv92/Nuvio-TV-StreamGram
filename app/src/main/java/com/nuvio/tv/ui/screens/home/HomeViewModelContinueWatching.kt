@@ -1,7 +1,7 @@
 package com.nuvio.tv.ui.screens.home
 
 import android.os.SystemClock
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.player.PlayerSessionTracker

@@ -1,260 +1,175 @@
-name: Build Android TV Release
+name: Build Nuvio StreamGram TV
 
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Preview metadata, create a draft, or publish the release
+        description: Build downloadable APKs, create a draft, or publish a release
         required: true
         type: choice
-        options:
-          - dry-run
-          - draft
-          - publish
-        default: dry-run
-      exclude_commits:
-        description: Optional comma-separated commit hashes to omit from the notes
-        required: false
-        type: string
+        options: [artifact, draft, publish]
+        default: artifact
+      bundle_credentials:
+        description: Bundle Telegram and TMDB credentials (extractable from APKs)
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: android-tv-release-${{ github.ref }}
+  group: streamgram-tv-${{ github.ref }}
   cancel-in-progress: false
 
-jobs:
-  release:
-    name: ${{ inputs.mode }} Android TV release
-    runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
-      LOCAL_PROPERTIES_BASE64: ${{ secrets.LOCAL_PROPERTIES_BASE64 }}
-      LOCAL_DEV_PROPERTIES_BASE64: ${{ secrets.LOCAL_DEV_PROPERTIES_BASE64 }}
-      RELEASE_KEYSTORE_BASE64: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
-      RELEASE_KEY_ALIAS: ${{ secrets.NUVIO_RELEASE_KEY_ALIAS }}
-      RELEASE_KEY_PASSWORD: ${{ secrets.NUVIO_RELEASE_KEY_PASSWORD }}
-      RELEASE_STORE_PASSWORD: ${{ secrets.NUVIO_RELEASE_STORE_PASSWORD }}
+env:
+  STREAMGRAM_BUNDLE_CREDENTIALS: ${{ inputs.bundle_credentials && '1' || '0' }}
 
+jobs:
+  build:
+    runs-on: ubuntu-latest
     steps:
-      - name: Check out full history
-        uses: actions/checkout@v6
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-
-      - name: Validate release tooling
-        run: |
-          bash -n scripts/generate-release-notes.sh scripts/release-metadata.sh
-          PYTHONPATH=scripts python3 -m unittest discover -s scripts/tests -v
-
-      - name: Read release metadata
-        id: release
-        run: ./scripts/release-metadata.sh "${GITHUB_SHA}" >> "${GITHUB_OUTPUT}"
-
-      - name: Validate release state
-        env:
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
-          CURRENT_BUMP: ${{ steps.release.outputs.current_bump }}
-          RELEASE_COMMIT: ${{ steps.release.outputs.release_commit }}
-          RELEASE_REF_TYPE: ${{ github.ref_type }}
-          RELEASE_MODE: ${{ inputs.mode }}
-        run: |
-          if [[ "${RELEASE_REF_TYPE}" != "branch" ]]; then
-            echo "Releases must be dispatched from a branch, not ${RELEASE_REF_TYPE}." >&2
-            exit 1
-          fi
-
-          if git rev-parse --verify --quiet "refs/tags/${RELEASE_TAG}"; then
-            echo "Tag ${RELEASE_TAG} already exists." >&2
-            exit 1
-          fi
-          if gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" >/dev/null 2>&1; then
-            echo "A GitHub release for ${RELEASE_TAG} already exists." >&2
-            exit 1
-          fi
-
-          unexpected_changes="$(
-            git diff --name-only "${CURRENT_BUMP}..${RELEASE_COMMIT}" \
-              | grep -Ev '^(\.github/workflows/(android-release|beta-release)\.yml|scripts/release-metadata\.sh|scripts/generate-release-notes\.sh|scripts/generate_release_notes\.py|scripts/release_notes/.*|scripts/tests/.*)$' \
-              || true
-          )"
-          if [[ -n "${unexpected_changes}" ]]; then
-            echo "The version bump must be the final application change before release." >&2
-            echo "Unexpected files changed after the bump:" >&2
-            echo "${unexpected_changes}" >&2
-            exit 1
-          fi
-
-          if [[ "${RELEASE_MODE}" != "dry-run" ]]; then
-            required_secrets=(
-              LOCAL_PROPERTIES_BASE64
-              RELEASE_KEYSTORE_BASE64
-            )
-            missing=()
-            for secret_name in "${required_secrets[@]}"; do
-              if [[ -z "${!secret_name}" ]]; then
-                missing+=("${secret_name}")
-              fi
-            done
-            if (( ${#missing[@]} > 0 )); then
-              printf 'Missing required release secrets: %s\n' "${missing[*]}" >&2
-              exit 1
-            fi
-          fi
-
-      - name: Generate release notes
-        env:
-          RELEASE_PRERELEASE: ${{ steps.release.outputs.prerelease }}
-          PREVIOUS_BUMP: ${{ steps.release.outputs.previous_bump }}
-          CURRENT_BUMP: ${{ steps.release.outputs.current_bump }}
-          EXCLUDE_COMMITS: ${{ inputs.exclude_commits }}
-          RELEASE_MODE: ${{ inputs.mode }}
-        run: |
-          release_note_args=(
-            --from "${PREVIOUS_BUMP}"
-            --to "${CURRENT_BUMP}"
-            --repository "${GITHUB_REPOSITORY}"
-            --exclude "${EXCLUDE_COMMITS}"
-            --quality-report release-note-quality.md
-          )
-          if [[ "${RELEASE_MODE}" == "publish" ]]; then
-            release_note_args+=(--strict)
-          fi
-
-          generation_status=0
-          ./scripts/generate-release-notes.sh "${release_note_args[@]}" \
-            > release-notes.md || generation_status=$?
-
-          if [[ ! -s release-notes.md ]]; then
-            if [[ "${generation_status}" -ne 0 || "${RELEASE_MODE}" == "publish" ]]; then
-              echo "No release-note commits were found." >&2
-              exit 1
-            fi
-            printf '%s\n' 'Release notes pending. Replace this text before publishing.' > release-notes.md
-          fi
-
-          if [[ "${RELEASE_PRERELEASE}" == "true" ]]; then
-            {
-              printf '%s\n' \
-                '> [!IMPORTANT]' \
-                '> **Beta builds are for testing purposes and may contain bugs, regressions, or unexpected issues.** If you prefer a reliable experience, we recommend staying on the **Stable** channel.' \
-                ''
-              cat release-notes.md
-            } > release-notes.tmp
-            mv release-notes.tmp release-notes.md
-          fi
-
-          {
-            echo "## ${{ steps.release.outputs.title }}"
-            echo
-            cat release-notes.md
-            echo
-            cat release-note-quality.md
-          } >> "${GITHUB_STEP_SUMMARY}"
-
-          exit "${generation_status}"
-
-      - name: Upload release-note review
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: nuviotv-${{ steps.release.outputs.version }}-${{ inputs.mode }}-release-notes
-          path: |
-            release-notes.md
-            release-note-quality.md
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Set up Java
-        if: inputs.mode != 'dry-run'
-        uses: actions/setup-java@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 17
-
-      - name: Set up Gradle
-        if: inputs.mode != 'dry-run'
-        uses: gradle/actions/setup-gradle@v6
-
-      - name: Configure release properties
-        if: inputs.mode != 'dry-run'
-        run: |
-          keystore_path="${RUNNER_TEMP}/nuviotv-release.jks"
-          printf '%s' "${RELEASE_KEYSTORE_BASE64}" | base64 --decode > "${keystore_path}"
-          printf '%s' "${LOCAL_PROPERTIES_BASE64}" | base64 --decode > local.properties
-
-          if [[ -n "${LOCAL_DEV_PROPERTIES_BASE64}" ]]; then
-            printf '%s' "${LOCAL_DEV_PROPERTIES_BASE64}" | base64 --decode > local.dev.properties
-          fi
-
-          set_property() {
-            local property_name="$1"
-            local property_value="$2"
-            [[ -n "${property_value}" ]] || return 0
-            sed -i -E "/^[[:space:]]*${property_name}[[:space:]]*=/d" local.properties
-            printf '\n%s=%s\n' "${property_name}" "${property_value}" >> local.properties
-          }
-
-          sed -i -E '/^[[:space:]]*(sdk\.dir|NUVIO_RELEASE_STORE_FILE)[[:space:]]*=/d' local.properties
-          set_property NUVIO_RELEASE_STORE_FILE "${keystore_path}"
-          set_property NUVIO_RELEASE_KEY_ALIAS "${RELEASE_KEY_ALIAS}"
-          set_property NUVIO_RELEASE_KEY_PASSWORD "${RELEASE_KEY_PASSWORD}"
-          set_property NUVIO_RELEASE_STORE_PASSWORD "${RELEASE_STORE_PASSWORD}"
-
-          required_properties=(
-            NUVIO_RELEASE_STORE_PASSWORD
-            NUVIO_RELEASE_KEY_ALIAS
-            NUVIO_RELEASE_KEY_PASSWORD
-            TRAKT_CLIENT_ID
-            TRAKT_CLIENT_SECRET
-          )
-          for property_name in "${required_properties[@]}"; do
-            if ! grep -Eq "^[[:space:]]*${property_name}[[:space:]]*=[[:space:]]*.+$" local.properties; then
-              echo "Missing required property: ${property_name}" >&2
-              exit 1
-            fi
-          done
-
-      - name: Test updater and build full release APKs
-        if: inputs.mode != 'dry-run'
-        run: ./gradlew :app:testFullReleaseUnitTest --tests 'com.nuvio.tv.updater.*' :app:assembleFullRelease --stacktrace
-
-      - name: Upload build artifacts
-        if: inputs.mode != 'dry-run'
-        uses: actions/upload-artifact@v6
+          java-version: '17'
+      - uses: actions/setup-python@v6
         with:
-          name: nuviotv-${{ steps.release.outputs.version }}-full-release
-          path: app/build/outputs/apk/full/release/*.apk
-          if-no-files-found: error
-
-      - name: Create GitHub release
-        if: inputs.mode != 'dry-run'
+          python-version: '3.12'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Verify StreamGram integration before signing
+        run: python3 scripts/streamgram_integration.py
+      - name: Configure private build inputs
         env:
-          RELEASE_MODE: ${{ inputs.mode }}
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
-          RELEASE_TITLE: ${{ steps.release.outputs.title }}
-          RELEASE_TARGET: ${{ steps.release.outputs.current_bump }}
-          RELEASE_PRERELEASE: ${{ steps.release.outputs.prerelease }}
+          SG_PROPERTIES: ${{ secrets.NUVIO_TV_LOCAL_PROPERTIES_BASE64 }}
+          SG_KEYSTORE: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
+          SG_ALIAS: ${{ secrets.NUVIO_RELEASE_KEY_ALIAS }}
+          SG_STORE_PASSWORD: ${{ secrets.NUVIO_RELEASE_STORE_PASSWORD }}
+          SG_KEY_PASSWORD: ${{ secrets.NUVIO_RELEASE_KEY_PASSWORD }}
         run: |
-          mapfile -t release_apks < <(find app/build/outputs/apk/full/release -maxdepth 1 -type f -name '*.apk' -print | sort)
-          if (( ${#release_apks[@]} == 0 )); then
-            echo "No release APKs were produced." >&2
-            exit 1
+          python3 - <<'PY'
+          import base64,os
+          from pathlib import Path
+          for key in ('SG_KEYSTORE','SG_ALIAS','SG_STORE_PASSWORD','SG_KEY_PASSWORD'):
+              if not os.environ.get(key):raise SystemExit('Missing required signing secret: '+key)
+          store=Path(os.environ['RUNNER_TEMP'])/'streamgram-tv-release.jks'
+          store.write_bytes(base64.b64decode(os.environ['SG_KEYSTORE']));store.chmod(0o600)
+          properties=base64.b64decode(os.environ.get('SG_PROPERTIES','')).decode()
+          properties+='\nNUVIO_RELEASE_STORE_FILE='+str(store)
+          for key,value in [('KEY_ALIAS','SG_ALIAS'),('STORE_PASSWORD','SG_STORE_PASSWORD'),('KEY_PASSWORD','SG_KEY_PASSWORD')]:
+              properties+='\nNUVIO_RELEASE_'+key+'='+os.environ[value]
+          Path('local.properties').write_text(properties+'\n')
+          Path('local.properties').chmod(0o600)
+          PY
+      - name: Prepare verified embedded runtime
+        env:
+          TELEGRAM_API_ID: ${{ secrets.STREAMGRAM_TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.STREAMGRAM_TELEGRAM_API_HASH }}
+          TMDB_BEARER_TOKEN: ${{ secrets.STREAMGRAM_TMDB_BEARER_TOKEN }}
+        run: python3 scripts/prepare-streamgram-tv.py
+      - name: Check gateway and credential policy
+        run: |
+          node --test scripts/test-tv-gateway.cjs scripts/test-streamgram-live.cjs
+          python3 scripts/test-streamgram-tv.py
+          python3 scripts/smoke-streamgram-tv.py
+      - name: Prepare upstream native dependencies
+        run: |
+          sdkmanager 'ndk;29.0.14206865' 'cmake;3.22.1'
+          # Nuvio 1.1.1 predates the Usenet module.
+          if [[ -d native/usenet ]]; then
+            python3 native/usenet/scripts/fetch_prebuilts.py
+            python3 native/usenet/scripts/check_prebuilts.py
           fi
+      - name: Test and build signed APKs
+        run: ./gradlew :app:testFullReleaseUnitTest --tests 'com.nuvio.tv.streamgram.*' --tests 'com.nuvio.tv.updater.*' --tests 'com.nuvio.tv.core.sync.HomeCatalogSyncSupportTest' --tests 'com.nuvio.tv.data.repository.AddonManifestPlaceholderTest' :app:assembleFullRelease :app:assembleFullReleaseAndroidTest --console=plain --stacktrace
+      - name: Verify packaged resources and signatures
+        run: python3 scripts/package-streamgram-tv.py
+      - uses: actions/upload-artifact@v6
+        with:
+          name: streamgram-tv-apks${{ inputs.bundle_credentials && '-configured' || '' }}
+          path: build/streamgram-tv/dist/*
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v6
+        with:
+          name: streamgram-tv-instrumentation
+          path: app/build/outputs/apk/androidTest/full/release/*.apk
+          if-no-files-found: error
+          retention-days: 3
+      - name: Clean private build inputs
+        if: always()
+        run: rm -f local.properties "$RUNNER_TEMP/streamgram-tv-release.jks"
 
-          release_args=(
-            "${RELEASE_TAG}"
-            --target "${RELEASE_TARGET}"
-            --title "${RELEASE_TITLE}"
-            --notes-file release-notes.md
-          )
-          if [[ "${RELEASE_PRERELEASE}" == "true" ]]; then
-            release_args+=(--prerelease)
-          elif [[ "${RELEASE_MODE}" == "publish" ]]; then
-            release_args+=(--latest)
-          fi
-          if [[ "${RELEASE_MODE}" == "draft" ]]; then
-            release_args+=(--draft)
-          fi
-          gh release create "${release_args[@]}" "${release_apks[@]}"
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - uses: actions/download-artifact@v7
+        with:
+          name: streamgram-tv-apks${{ inputs.bundle_credentials && '-configured' || '' }}
+          path: apks
+      - uses: actions/download-artifact@v7
+        with:
+          name: streamgram-tv-instrumentation
+          path: instrumentation
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Exercise the packaged runtime on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: tv_1080p
+          disable-animations: true
+          script: |
+            adb install $(find apks -name '*x86_64*.apk' -print -quit)
+            adb install $(find instrumentation -name '*.apk' -print -quit)
+            adb shell am instrument -w -r -e class com.nuvio.tv.streamgram.StreamGramSmokeTest com.shontimedia.nuvio.streamgram.tv.test/androidx.test.runner.AndroidJUnitRunner | tee smoke-results.txt
+            adb pull /sdcard/Android/data/com.shontimedia.nuvio.streamgram.tv/files/streamgram-smoke.png streamgram-smoke.png || true
+            grep -q 'OK (1 test)' smoke-results.txt
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: streamgram-tv-smoke-results
+          path: |
+            smoke-results.txt
+            streamgram-smoke.png
+
+  release:
+    if: inputs.mode != 'artifact'
+    needs: [build, smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v7
+        with:
+          name: streamgram-tv-apks${{ inputs.bundle_credentials && '-configured' || '' }}
+          path: build/streamgram-tv/dist
+      - name: Create or update matching-source release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_MODE: ${{ inputs.mode }}
+        run: python3 scripts/publish-streamgram-tv.py "$RELEASE_MODE"

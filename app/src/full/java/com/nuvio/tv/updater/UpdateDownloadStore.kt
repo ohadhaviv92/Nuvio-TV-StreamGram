@@ -46,6 +46,8 @@ class UpdateDownloadStore @Inject constructor(
         val (tag, path) = updatePreferences.downloadedUpdate.first() ?: return null
         val file = File(path)
         if (!file.exists() || !VersionUtils.isRemoteNewer(tag, BuildConfig.VERSION_NAME)) return null
+        if (updatePreferences.getOrInitializeUpdateChannel() == UpdateChannel.STABLE &&
+            VersionUtils.isPrerelease(tag)) return null
         return tag to file
     }
 

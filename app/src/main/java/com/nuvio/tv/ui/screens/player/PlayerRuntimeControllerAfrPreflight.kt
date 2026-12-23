@@ -2,7 +2,7 @@ package com.nuvio.tv.ui.screens.player
 
 import android.os.Build
 import android.os.SystemClock
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import com.nuvio.tv.core.player.FrameRateUtils
 import com.nuvio.tv.data.local.FrameRateMatchingMode
 import kotlinx.coroutines.Dispatchers

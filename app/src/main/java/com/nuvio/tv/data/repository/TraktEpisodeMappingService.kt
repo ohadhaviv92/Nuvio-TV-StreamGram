@@ -1,6 +1,6 @@
 package com.nuvio.tv.data.repository
 
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import com.nuvio.tv.data.remote.api.TraktApi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex

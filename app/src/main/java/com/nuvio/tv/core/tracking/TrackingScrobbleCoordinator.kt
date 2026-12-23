@@ -1,6 +1,6 @@
 package com.nuvio.tv.core.tracking
 
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException

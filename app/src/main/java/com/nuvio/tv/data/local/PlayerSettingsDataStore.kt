@@ -1,6 +1,6 @@
 package com.nuvio.tv.data.local
 
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.datastore.preferences.core.booleanPreferencesKey

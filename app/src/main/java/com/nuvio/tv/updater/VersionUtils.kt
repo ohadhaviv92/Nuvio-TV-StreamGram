@@ -52,27 +52,44 @@ internal object VersionUtils {
 
     fun normalize(raw: String?): String {
         if (raw.isNullOrBlank()) return ""
-        return raw.trim().removePrefix("v").removePrefix("V")
+        return raw.trim().removePrefix("streamgram-tv-v").removePrefix("v").removePrefix("V")
     }
 
+    // New tags use SemVer build metadata so older TV clients can parse stable releases.
+    // Keep accepting the earlier .sg. suffix for already distributed versions.
+    private val bundlePattern = Regex(
+        """(.+?)(?:\+|\.)sg\.([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+?)?)(?:\.build\.([0-9]+))?"""
+    )
+
+    private fun bundle(name: String) = bundlePattern.matchEntire(name)
+
+    fun buildCode(raw: String?): Long? =
+        bundle(normalize(raw))?.groupValues?.get(3)?.toLongOrNull()
+
     fun parse(raw: String?): SemanticVersion? {
-        val match = versionPattern.matchEntire(normalize(raw)) ?: return null
+        val name = normalize(raw)
+        val parts = bundle(name)
+        if (parts == null && (".sg." in name || "+sg." in name)) return null
+        if (parts != null && !versionPattern.matches(parts.groupValues[2])) return null
+        val match = versionPattern.matchEntire(parts?.groupValues?.get(1) ?: name) ?: return null
         return SemanticVersion(
             major = match.groupValues[1].toLongOrNull() ?: return null,
             minor = match.groupValues[2].toLongOrNull() ?: return null,
             patch = match.groupValues[3].toLongOrNull() ?: return null,
-            prerelease = match.groupValues[4]
-                .takeIf(String::isNotEmpty)
-                ?.split('.')
-                .orEmpty()
+            prerelease = match.groupValues[4].takeIf(String::isNotEmpty)?.split('.').orEmpty()
         )
     }
 
-    fun isPrerelease(raw: String?): Boolean = parse(raw)?.prerelease?.isNotEmpty() == true
+    fun isPrerelease(raw: String?): Boolean =
+        parse(raw)?.prerelease?.isNotEmpty() == true ||
+            bundle(normalize(raw))?.groupValues?.get(2)?.contains('-') == true
 
     fun isRemoteNewer(remote: String?, local: String?): Boolean {
         val remoteVersion = parse(remote) ?: return false
         val localVersion = parse(local) ?: return false
+        val localCode = buildCode(local)
+        val remoteCode = buildCode(remote)
+        if (localCode != null && remoteCode != null) return remoteCode > localCode
         return remoteVersion > localVersion
     }
 }

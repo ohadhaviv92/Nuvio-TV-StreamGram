@@ -1,6 +1,6 @@
 package com.nuvio.tv.ui.screens.detail
 
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

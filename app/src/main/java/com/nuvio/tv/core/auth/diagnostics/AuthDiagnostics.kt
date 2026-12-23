@@ -3,7 +3,7 @@ package com.nuvio.tv.core.auth.diagnostics
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.data.remote.dto.AuthDiagnosticAppDto
 import com.nuvio.tv.data.remote.dto.AuthDiagnosticDeviceDto

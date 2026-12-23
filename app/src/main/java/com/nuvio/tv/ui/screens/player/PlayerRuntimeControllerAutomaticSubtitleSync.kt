@@ -3,7 +3,7 @@ package com.nuvio.tv.ui.screens.player
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import android.widget.Toast
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes

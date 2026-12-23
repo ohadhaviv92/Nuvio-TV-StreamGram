@@ -12,7 +12,7 @@ import com.nuvio.tv.domain.model.WatchProgress
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import io.mockk.verify

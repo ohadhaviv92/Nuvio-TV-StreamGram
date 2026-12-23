@@ -1,6 +1,6 @@
 package com.nuvio.tv.core.plugin.cloudstream
 
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import com.lagradost.cloudstream3.AnimeLoadResponse
 import com.lagradost.cloudstream3.Episode
 import com.lagradost.cloudstream3.LoadResponse

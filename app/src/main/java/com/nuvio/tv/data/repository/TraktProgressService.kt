@@ -1,7 +1,7 @@
 package com.nuvio.tv.data.repository
 
 import android.os.SystemClock
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import androidx.annotation.VisibleForTesting
 import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.core.profile.ProfileManager

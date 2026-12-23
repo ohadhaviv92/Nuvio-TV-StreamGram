@@ -1,6 +1,6 @@
 package com.nuvio.tv.core.image
 
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import coil3.ImageLoader
 import coil3.annotation.ExperimentalCoilApi
 import coil3.network.CacheStrategy

@@ -1,6 +1,6 @@
 package com.nuvio.tv.data.repository
 
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import com.nuvio.tv.core.auth.AuthManager
 import com.nuvio.tv.data.remote.supabase.ClaimSyncResult
 import com.nuvio.tv.data.remote.supabase.SupabaseLinkedDevice

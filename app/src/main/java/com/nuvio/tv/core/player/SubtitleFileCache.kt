@@ -2,7 +2,7 @@ package com.nuvio.tv.core.player
 
 import android.content.Context
 import android.net.Uri
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import androidx.core.content.FileProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers

@@ -3,7 +3,7 @@ package com.nuvio.tv.core.runtime
 import android.app.Activity
 import android.app.Application
 import android.os.Build
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import com.lagradost.cloudstream3.AcraApplication
 import com.lagradost.cloudstream3.app
 import com.lagradost.nicehttp.ignoreAllSSLErrors

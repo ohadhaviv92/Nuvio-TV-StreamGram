@@ -1,7 +1,7 @@
 package com.nuvio.tv.data.mediaserver
 
 import android.os.SystemClock
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.abs

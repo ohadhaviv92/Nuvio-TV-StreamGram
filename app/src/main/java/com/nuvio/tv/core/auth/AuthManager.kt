@@ -1,7 +1,7 @@
 package com.nuvio.tv.core.auth
 
 import android.os.SystemClock
-import android.util.Log
+import com.nuvio.tv.streamgram.StreamGramLog as Log
 import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.core.auth.diagnostics.AuthDiagnosticEventListenerFactory
 import com.nuvio.tv.core.auth.diagnostics.AuthDiagnosticsSession
