@@ -361,10 +361,25 @@ class AddonRepositoryImpl(
     ) { installed, local, position ->
         val regular = installed.filterNot { com.nuvio.tv.streamgram.StreamGramPolicy.isLocalUrl(it.baseUrl) }
         if (local == null) return@combine regular
-        // Signal readiness only once new stream requests can read this add-on.
-        val url = local.baseUrl + "/manifest.json"
-        com.nuvio.tv.streamgram.StreamGramHost.addonLoaded(url, success = true)
         regular.withEmbeddedAddon(local, position)
+    }
+
+    init {
+        // The first playback request may be the only consumer. Publish readiness
+        // after stateIn has stored the manifest, independently of Home collectors.
+        syncScope.launch {
+            streamGramAddon.collect { local ->
+                if (local != null) {
+                    val url = local.baseUrl + "/manifest.json"
+                    com.nuvio.tv.streamgram.StreamGramHost.addonLoaded(url, success = true)
+                }
+            }
+        }
+    }
+
+    override suspend fun addonsForPlayback(): List<Addon> {
+        com.nuvio.tv.streamgram.StreamGramHost.sourcesPending.first { !it }
+        return getInstalledAddons().first()
     }
 
     override suspend fun fetchAddon(baseUrl: String): NetworkResult<Addon> {

@@ -25,6 +25,7 @@ object StreamGramHost {
     private lateinit var app: Context
     private val startup = StreamGramStartup()
     val startupPending = startup.pending
+    internal val sourcesPending = startup.sourcesPending
 
     // The initial deadline includes application startup. A stopped server needs a fresh check.
     fun beginStartup(launchedAt: Long) {
@@ -101,7 +102,7 @@ object StreamGramHost {
             start()
         }
     }
-    fun release(owner: Any) { owners.remove(owner); if (owners.isEmpty()) handler.postDelayed(stopWhenIdle, 3000) }
+    fun release(owner: Any) { if (owners.remove(owner) && owners.isEmpty()) handler.postDelayed(stopWhenIdle, 3000) }
     fun setEnabled(value: Boolean) {
         app.getSharedPreferences("streamgram", 0).edit().putBoolean("enabled", value).apply()
         if (value) start() else stop()
@@ -115,7 +116,11 @@ object StreamGramHost {
         val home = File(app.filesDir, "streamgram").apply { mkdirs() }
         secret = UUID.randomUUID().toString() + UUID.randomUUID().toString()
         val selected = runCatching { JSONObject(File(home, "selection.json").readText()).getString("id") }.getOrDefault("")
-        File(home, "launch.json").writeText(JSONObject().put("secret", secret).put("account", selected).toString())
+        File(home, "launch.json").writeText(JSONObject()
+            .put("secret", secret)
+            .put("account", selected)
+            .put("compileCache", File(app.codeCacheDir, "streamgram").absolutePath)
+            .toString())
         mutableState.value = JSONObject().put("phase", "starting")
         mutableManifest.value = null
         bound = app.bindService(Intent(app, StreamGramService::class.java), connection, Context.BIND_AUTO_CREATE)
@@ -127,7 +132,7 @@ object StreamGramHost {
                 if (current?.optString("nonce") == secret && System.currentTimeMillis() - current.optLong("updatedAt") < 10000) {
                     ensureActive()
                     mutableState.value = current
-                    if (startupPending.value) {
+                    if (sourcesPending.value) {
                         when (current.optString("phase")) {
                             "failed" -> startup.finish()
                             "running" -> startup.serverReady(
@@ -147,7 +152,7 @@ object StreamGramHost {
                 if (mutableState.value.optString("phase") == "starting" && System.currentTimeMillis() - began > 180000) {
                     mutableState.value = JSONObject().put("phase", "failed").put("error", "Startup timed out. Check storage and restart StreamGram.")
                 }
-                delay(if (startupPending.value) 200L else 1000L)
+                delay(if (sourcesPending.value) 200L else 1000L)
             }
         }
     }

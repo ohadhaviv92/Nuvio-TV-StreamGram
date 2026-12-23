@@ -398,6 +398,8 @@ open class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalFoundationApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Start Node alongside activity setup. The lifecycle callback reuses this owner.
+        com.nuvio.tv.streamgram.StreamGramHost.acquire(this, this)
         val (animationRes, iconRes) = theme.obtainStyledAttributes(
             intArrayOf(R.attr.launchAnimation, SplashR.attr.windowSplashScreenAnimatedIcon)
         ).use {

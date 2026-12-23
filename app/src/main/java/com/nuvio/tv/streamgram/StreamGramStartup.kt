@@ -7,10 +7,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** Only the logo waits. The server and manifest fetch keep running after the deadline. */
+/** The splash and playback have independent deadlines measured from the same launch. */
 internal class StreamGramStartup {
     private val waiting = MutableStateFlow(false)
     val pending = waiting.asStateFlow()
+    private val preparingSources = MutableStateFlow(false)
+    val sourcesPending = preparingSources.asStateFlow()
     private var connected = false
     private var loaded = false
     private var started = false
@@ -31,16 +33,23 @@ internal class StreamGramStartup {
               hasSavedAccount: () -> Boolean = { true }) {
         if (started) return
         started = true
-        if (!waitForConnection) return
-        val remaining = 10_000L - elapsedMs
-        if (remaining <= 0) return
+        val sourceBudget = 15_000L - elapsedMs
+        if (sourceBudget <= 0) return
         val session = generation
-        waiting.value = true
+        preparingSources.value = true
+        val splashBudget = 10_000L - elapsedMs
+        waiting.value = waitForConnection && splashBudget > 0
+        if (waiting.value) scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            delay(splashBudget)
+            synchronized(this@StreamGramStartup) {
+                if (session == generation) waiting.value = false
+            }
+        }
         scope.launch {
             if (!hasSavedAccount()) finishSession(session)
         }
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            delay(remaining)
+            delay(sourceBudget)
             finishSession(session)
         }
     }
@@ -63,6 +72,7 @@ internal class StreamGramStartup {
     }
 
     fun finish() {
+        preparingSources.value = false
         waiting.value = false
     }
 }

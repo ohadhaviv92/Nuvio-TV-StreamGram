@@ -582,7 +582,7 @@ class StreamScreenViewModel @Inject constructor(
             val installedAddons = if (isNativeServerRequest) {
                 emptyList()
             } else {
-                addonRepository.getInstalledAddons().first().enabledAddons()
+                addonRepository.addonsForPlayback().enabledAddons()
             }
             val installedAddonOrder = installedAddons.map { it.displayName }
             val usenetAddonsAbove = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {

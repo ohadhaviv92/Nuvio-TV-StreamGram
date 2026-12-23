@@ -23,7 +23,8 @@
     "streamgram/StreamGramStartup.kt": [
       "10_000L - elapsedMs",
       "connected && loaded",
-      "if (!waitForConnection) return"
+      "waitForConnection && splashBudget > 0",
+      "15_000L - elapsedMs"
     ],
     "streamgram/StreamGramOption.kt": [
       "WaitForConnection(\"wait_for_connection\")",

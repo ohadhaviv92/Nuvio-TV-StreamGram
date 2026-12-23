@@ -16,7 +16,6 @@ import com.nuvio.tv.domain.model.WatchProgress
 import com.nuvio.tv.domain.model.enabledAddons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -79,7 +78,7 @@ internal fun PlayerRuntimeController.serverImdbId(contentId: String): String? =
     metaRepository.getCachedMeta(contentType ?: "movie", contentId)?.imdbId?.takeIf { it.startsWith("tt") }
 
 internal suspend fun PlayerRuntimeController.streamAddonsFor(videoId: String): List<Addon> =
-    if (serverStreams.isNativeRequest(videoId)) emptyList() else addonRepository.getInstalledAddons().first().enabledAddons()
+    if (serverStreams.isNativeRequest(videoId)) emptyList() else addonRepository.addonsForPlayback().enabledAddons()
 
 /** [addons]' names in stream-source order, with built-in Usenet where the user placed it. */
 internal suspend fun PlayerRuntimeController.streamSourceOrder(addons: List<Addon>): List<String> {

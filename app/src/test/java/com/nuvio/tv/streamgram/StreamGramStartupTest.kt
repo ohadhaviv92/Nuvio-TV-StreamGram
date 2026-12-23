@@ -22,6 +22,28 @@ class StreamGramStartupTest {
         assertFalse(gate.pending.value)
     }
 
+    @Test fun playbackWaitsForLateAddonEvenWithSplashDisabled() = runTest {
+        val gate = StreamGramStartup()
+        gate.begin(this, 0, waitForConnection = false)
+        assertFalse(gate.pending.value)
+        advanceTimeBy(9000)
+        gate.serverReady(true, false, true)
+        assertTrue(gate.sourcesPending.value)
+        gate.addonLoaded(true)
+        assertFalse(gate.sourcesPending.value)
+    }
+
+    @Test fun playbackHasOneBoundedBudgetAcrossRequests() = runTest {
+        val gate = StreamGramStartup()
+        gate.begin(this, 3000)
+        advanceTimeBy(7001)
+        assertFalse(gate.pending.value)
+        assertTrue(gate.sourcesPending.value)
+        gate.begin(this, 0)
+        advanceTimeBy(5000)
+        assertFalse(gate.sourcesPending.value)
+    }
+
     @Test fun deadlineIncludesAppStartupAndCannotRearm() = runTest {
         val gate = StreamGramStartup()
         gate.begin(this, 3000)
@@ -83,6 +105,7 @@ class StreamGramStartupTest {
             val gate = StreamGramStartup()
             gate.begin(this, 0)
             fail(gate)
+            assertFalse(gate.sourcesPending.value)
             assertFalse(gate.pending.value)
         }
     }

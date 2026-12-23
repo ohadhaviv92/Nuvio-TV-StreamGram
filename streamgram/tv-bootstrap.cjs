@@ -166,11 +166,26 @@ async function start() {
   // Previous versions exported the selected account's private URL to disk.
   fs.rmSync(path.join(home, 'addon.json'), {force:true});
   if (fs.existsSync(pausedFile)) state.configured = JSON.parse(fs.readFileSync(pausedFile)).configured;
-  else await openServer();
+  else {
+    // Cache compiled server modules across process restarts in Android's private code cache.
+    if (launch.compileCache) {
+      try { require('node:module').enableCompileCache?.(launch.compileCache); } catch {}
+    }
+    await openServer();
+  }
   await gateway.start();
   state.phase = 'running';
   snapshot();
-  setInterval(()=>{if (!failed) snapshot();},1000);
+  // Android kills the service on unbind, so Node's normal exit flush never runs.
+  let flushPending = !!launch.compileCache;
+  setInterval(() => {
+    if (failed) return;
+    snapshot();
+    if (flushPending && !connectionPending()) {
+      flushPending = false;
+      try { require('node:module').flushCompileCache?.(); } catch {}
+    }
+  }, 1000);
 }
 process.on('uncaughtException', error => fail(error, 'uncaughtException'));
 process.on('unhandledRejection', error => fail(error, 'unhandledRejection'));

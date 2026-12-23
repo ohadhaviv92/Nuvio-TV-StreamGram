@@ -21,9 +21,13 @@ async function runtime(connect) {
   };
   const app = {get:() => service, close:async () => tv.closes++};
   const modules = {
-    'node:module':{createRequire:() => () => ({startStreamGram:async () => app})},
+    'node:module':{
+      enableCompileCache(dir) {tv.cache = dir;},
+      flushCompileCache() {tv.flushes = (tv.flushes || 0) + 1;},
+      createRequire:() => () => ({startStreamGram:async () => app}),
+    },
     'node:fs':{
-      existsSync:() => false, rmSync(){}, readFileSync:() => '{}',
+      existsSync:() => false, rmSync(){}, readFileSync:() => JSON.stringify({compileCache:'/private/cache'}),
       writeFileSync(_, data) {tv.tmp = JSON.parse(data);},
       renameSync() {
         if (tv.writeError) throw Object.assign(new Error('private path'), {code:'EIO', syscall:'rename'});
@@ -160,4 +164,17 @@ test('respect Telegram retry intervals even beyond the normal retry cap', async 
   assert.equal(tv.calls, 1);
   await tv.tick();
   assert.equal(tv.state.connected, true);
+});
+
+test('flush compiled server modules once after Telegram finishes connecting', async () => {
+  let finish;
+  const tv = await runtime(() => new Promise(resolve => {finish = resolve;}));
+  assert.equal(tv.cache, '/private/cache');
+  await tv.tick();
+  assert.equal(tv.flushes, undefined);
+  finish({connected:true});
+  await settle();
+  await tv.tick();
+  await tv.tick();
+  assert.equal(tv.flushes, 1);
 });

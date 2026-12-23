@@ -32,6 +32,10 @@ The switches work independently. For example, a user can skip the startup wait a
 - Keep waiting during temporary Telegram retry delays. Release the startup screen immediately on terminal failure or if user action is required. Enforce a single 10-second deadline measured from app launch. Switching profiles or resuming with a running service keeps the original deadline. If idle shutdown stopped the service, give the new server its own readiness check and deadline.
 - After the deadline, allow background connection and manifest loading to finish. Refresh Home when the add-on arrives without requiring a relaunch.
 
+On the beta branch, MainActivity starts the service during creation. The server caches compiled Node modules in the app’s private code cache and flushes them after the first connection attempt settles. The cache is optional.
+
+Playback requests that take a single snapshot of installed add-ons share a 15-second deadline from launch or idle restart. This includes time already spent on the startup screen. Skipping the splash wait still opens Home immediately. If playback starts during setup, the request waits for Telegram and the local manifest before reading the list. This can delay other add-ons in that request. Missing accounts, terminal failures and the deadline release playback. Native media server requests bypass this wait.
+
 ### 3. Save and restore both orders
 
 - Use a stable identifier for the embedded add-on and stable catalog keys based on that identifier, content type, and catalog ID. Keep a separately installed StreamGram add-on distinct. Never store account URLs or tokens as ordering keys.
