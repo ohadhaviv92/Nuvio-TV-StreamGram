@@ -1,0 +1,24 @@
+--- a/dist/modules/auth/dto/verify-code.dto.js
++++ b/dist/modules/auth/dto/verify-code.dto.js
+@@ -18,8 +18,8 @@
+ __decorate([
+     (0, class_validator_1.IsString)(),
+     (0, class_validator_1.IsNotEmpty)(),
+-    (0, class_validator_1.Length)(5, 5, { message: "Code must be exactly 5 digits" }),
+-    (0, class_validator_1.Matches)(/^\d{5}$/, { message: "Code must contain only digits" }),
++    (0, class_validator_1.Length)(5, 6, { message: "Code must be 5 to 6 digits" }),
++    (0, class_validator_1.Matches)(/^\d{5,6}$/, { message: "Code must contain only digits" }),
+     __metadata("design:type", String)
+ ], VerifyCodeDto.prototype, "code", void 0);
+ __decorate([
+--- a/public/js/auth.js
++++ b/public/js/auth.js
+@@ -130,7 +130,7 @@
+     $("#qr-mode", d).setAttribute("aria-pressed", "false");
+     $("#phone-mode", d).setAttribute("aria-pressed", "true");
+     $("#auth-content", d).innerHTML =
+-      `<form id="send-code"><div class="field"><label for="phone">${t("Phone number (with country code)")}</label><input id="phone" type="tel" dir="ltr" placeholder="${t("+Country code and phone number")}" autocomplete="tel" aria-describedby="phone-help" required><p id="phone-help" class="hint">${t("Use your country code, such as +1, +44 or +91. Spaces, dashes and parentheses are accepted.")}</p></div><button class="primary">${t("Send code")}</button></form><form id="verify-code" hidden><p id="phone-auth-status" role="status"></p><div id="code-field" class="field"><label for="code">${t("Verification code")}</label><input id="code" dir="ltr" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{5}" maxlength="5"></div><div id="password-field" class="field" hidden><label for="password">${t("Telegram password")}</label><input id="password" type="password" autocomplete="current-password" aria-describedby="phone-auth-status"></div><button class="primary">${t("Verify & connect")}</button></form>`;
++      `<form id="send-code"><div class="field"><label for="phone">${t("Phone number (with country code)")}</label><input id="phone" type="tel" dir="ltr" placeholder="${t("+Country code and phone number")}" autocomplete="tel" aria-describedby="phone-help" required><p id="phone-help" class="hint">${t("Use your country code, such as +1, +44 or +91. Spaces, dashes and parentheses are accepted.")}</p></div><button class="primary">${t("Send code")}</button></form><form id="verify-code" hidden><p id="phone-auth-status" role="status"></p><div id="code-field" class="field"><label for="code">${t("Verification code")}</label><input id="code" dir="ltr" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{5,6}" maxlength="6"></div><div id="password-field" class="field" hidden><label for="password">${t("Telegram password")}</label><input id="password" type="password" autocomplete="current-password" aria-describedby="phone-auth-status"></div><button class="primary">${t("Verify & connect")}</button></form>`;
+     $("#send-code", d).onsubmit = (e) => {
+       e.preventDefault();
+       run(
