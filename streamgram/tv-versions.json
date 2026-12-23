@@ -20,12 +20,9 @@
     "commit": "7a344a8fba3ab136e3afb1d7795bf1bfbf189de7"
   },
   "tvSync": {
-    "tag": "streamgram-tv-v1.2.0-beta.9.rc.6+sg.1.3.0.build.1094",
-    "channel": "beta",
-    "code": 1094,
-    "stableBaseline": [
-      "1.1.1",
-      "v1.3.0"
-    ]
+    "tag": "streamgram-tv-v1.1.1+sg.1.4.1.build.1095",
+    "channel": "stable",
+    "code": 1095,
+    "stableTag": "streamgram-tv-v1.1.1+sg.1.4.1.build.1095"
   }
 }
