@@ -136,6 +136,7 @@
     ],
     "scripts/prepare-streamgram-tv.py": [
       "tv-live.patch",
+      "tv-auth-code.patch",
       "tv-gateway.cjs",
       "tv-embedded.js"
     ],

@@ -77,7 +77,7 @@ jobs:
         run: python3 scripts/prepare-streamgram-tv.py
       - name: Check gateway and credential policy
         run: |
-          node --test scripts/test-tv-gateway.cjs scripts/test-streamgram-live.cjs
+          node --test scripts/test-tv-gateway.cjs scripts/test-streamgram-live.cjs scripts/test-streamgram-auth-code.cjs
           python3 scripts/test-streamgram-tv.py
           python3 scripts/smoke-streamgram-tv.py
       - name: Prepare upstream native dependencies
