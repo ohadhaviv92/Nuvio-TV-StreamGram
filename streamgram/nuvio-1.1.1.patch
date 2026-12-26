@@ -196,23 +196,45 @@ index 349a4f389..89603457a 100644
                          enabled = startupSplashEnabled,
                          complete = startupLoadingState.complete,
 diff --git a/app/src/main/java/com/nuvio/tv/NuvioApplication.kt b/app/src/main/java/com/nuvio/tv/NuvioApplication.kt
-index 05066d802..d7258b232 100644
+index 05066d802..4425aa264 100644
 --- a/app/src/main/java/com/nuvio/tv/NuvioApplication.kt
 +++ b/app/src/main/java/com/nuvio/tv/NuvioApplication.kt
 @@ -1,4 +1,6 @@
  package com.nuvio.tv
-
+ 
 +import android.app.Activity
 +import android.os.Bundle
  import android.app.ActivityManager
  import android.app.Application
-@@ -84,7 +86,22 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
+@@ -33,4 +35,5 @@ import com.nuvio.tv.data.mediaserver.ServerUserStateProjection
+ import com.nuvio.tv.data.simkl.SimklAnimeIdPreferenceHolder
+ import com.nuvio.tv.ui.screens.settings.MemoryBudget
++import dagger.Lazy
+ import dagger.hilt.android.HiltAndroidApp
+ import okhttp3.Cookie
+@@ -45,10 +48,10 @@ import javax.inject.Inject
+ class NuvioApplication : Application(), SingletonImageLoader.Factory {
+ 
+-    @Inject lateinit var startupSyncService: StartupSyncService
+-    @Inject lateinit var androidTvChannelSyncService: AndroidTvChannelSyncService
+-    @Inject lateinit var sentrySettingsDataStore: SentrySettingsDataStore
++    @Inject lateinit var startupSyncService: Lazy<StartupSyncService>
++    @Inject lateinit var androidTvChannelSyncService: Lazy<AndroidTvChannelSyncService>
++    @Inject lateinit var sentrySettingsDataStore: Lazy<SentrySettingsDataStore>
+     @Inject lateinit var imagePerformancePreferences: ImagePerformancePreferences
+     @Inject lateinit var simklAnimeIdPreferenceHolder: SimklAnimeIdPreferenceHolder
+-    @Inject lateinit var serverUserStateProjection: ServerUserStateProjection
++    @Inject lateinit var serverUserStateProjection: Lazy<ServerUserStateProjection>
+ 
+     companion object {
+@@ -84,11 +87,27 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
      @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
      override fun onCreate() {
 +        val launchedAt = android.os.SystemClock.elapsedRealtime()
          // Before super.onCreate(): Hilt creates injected services there, and the budget is read once.
          MemoryBudget.init(this)
          super.onCreate()
+-        SentryInitializer.start(this, sentrySettingsDataStore)
 +        val processName = (getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).runningAppProcesses
 +            ?.firstOrNull { it.pid == android.os.Process.myPid() }?.processName
 +        if (processName?.endsWith(":streamgram") == true) return
@@ -227,8 +249,15 @@ index 05066d802..d7258b232 100644
 +            override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
 +            override fun onActivityDestroyed(activity: Activity) = Unit
 +        })
-         SentryInitializer.start(this, sentrySettingsDataStore)
++        SentryInitializer.start(this, sentrySettingsDataStore.get())
          PluginRuntimeHooks.onApplicationCreate(this)
+-        androidTvChannelSyncService.start()
+-        serverUserStateProjection.start()
++        startupSyncService.get()
++        androidTvChannelSyncService.get().start()
++        serverUserStateProjection.get().start()
+         // Load locale synchronously so it's available before Activity.attachBaseContext.
+         // SharedPreferences reads are fast (cached in memory after first access).
 diff --git a/app/src/main/java/com/nuvio/tv/core/di/NetworkModule.kt b/app/src/main/java/com/nuvio/tv/core/di/NetworkModule.kt
 index f83d0186b..01962980e 100644
 --- a/app/src/main/java/com/nuvio/tv/core/di/NetworkModule.kt
