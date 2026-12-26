@@ -1,10 +1,11 @@
 {
   "schemaVersion": 1,
   "streamgram": {
-    "version": "1.3.0",
-    "commit": "19c07f940729d876850d445d9ecdf9fba338dd0a",
-    "url": "https://github.com/ohadhaviv92/streamgram/releases/download/v1.3.0/streamgram-v1.3.0-portable.tar.gz",
-    "sha256": "135c325e1cc292590de71508571c152a3a3d3f202c5b117c11a35552467d0b4d"
+    "version": "1.4.1",
+    "commit": "feffcd6b250ee627c60e3032b4304cece645a622",
+    "url": "https://github.com/ohadhaviv92/streamgram/releases/download/v1.4.1/streamgram-v1.4.1-portable.tar.gz",
+    "sha256": "f64cc1c406b55b0ddc4a0a88a5d085d0d29907809546c44ed39ae6a6aefd848d",
+    "prerelease": false
   },
   "node": {
     "version": "24.20.0-0",
@@ -16,13 +17,14 @@
     }
   },
   "nuvio": {
-    "tag": "1.2.0-beta.9",
-    "commit": "7a344a8fba3ab136e3afb1d7795bf1bfbf189de7"
+    "tag": "1.2.0-beta.10",
+    "commit": "29184842c62eedffd60082ff250f060303b7492e",
+    "prerelease": true
   },
   "tvSync": {
-    "tag": "streamgram-tv-v1.1.1+sg.1.4.1.build.1095",
-    "channel": "stable",
-    "code": 1095,
+    "tag": "streamgram-tv-v1.2.0-beta.10+sg.1.4.1.build.1096",
+    "channel": "beta",
+    "code": 1096,
     "stableTag": "streamgram-tv-v1.1.1+sg.1.4.1.build.1095"
   }
 }
