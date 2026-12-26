@@ -34,6 +34,7 @@ import com.nuvio.tv.data.local.SentrySettingsDataStore
 import com.nuvio.tv.data.mediaserver.ServerUserStateProjection
 import com.nuvio.tv.data.simkl.SimklAnimeIdPreferenceHolder
 import com.nuvio.tv.ui.screens.settings.MemoryBudget
+import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import okhttp3.Cookie
 import okhttp3.CookieJar
@@ -46,12 +47,12 @@ import javax.inject.Inject
 @HiltAndroidApp
 class NuvioApplication : Application(), SingletonImageLoader.Factory {
 
-    @Inject lateinit var startupSyncService: StartupSyncService
-    @Inject lateinit var androidTvChannelSyncService: AndroidTvChannelSyncService
-    @Inject lateinit var sentrySettingsDataStore: SentrySettingsDataStore
+    @Inject lateinit var startupSyncService: Lazy<StartupSyncService>
+    @Inject lateinit var androidTvChannelSyncService: Lazy<AndroidTvChannelSyncService>
+    @Inject lateinit var sentrySettingsDataStore: Lazy<SentrySettingsDataStore>
     @Inject lateinit var imagePerformancePreferences: ImagePerformancePreferences
     @Inject lateinit var simklAnimeIdPreferenceHolder: SimklAnimeIdPreferenceHolder
-    @Inject lateinit var serverUserStateProjection: ServerUserStateProjection
+    @Inject lateinit var serverUserStateProjection: Lazy<ServerUserStateProjection>
 
     companion object {
         /**
@@ -103,10 +104,11 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
             override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
             override fun onActivityDestroyed(activity: Activity) = Unit
         })
-        SentryInitializer.start(this, sentrySettingsDataStore)
+        SentryInitializer.start(this, sentrySettingsDataStore.get())
         PluginRuntimeHooks.onApplicationCreate(this)
-        androidTvChannelSyncService.start()
-        serverUserStateProjection.start()
+        startupSyncService.get()
+        androidTvChannelSyncService.get().start()
+        serverUserStateProjection.get().start()
         // Load locale synchronously so it's available before Activity.attachBaseContext.
         // SharedPreferences reads are fast (cached in memory after first access).
         val tag = getSharedPreferences("app_locale", Context.MODE_PRIVATE)
